@@ -13,7 +13,7 @@ const ALLOWED_ROLES = ['beta_tester', 'business', 'moderator'] as const;
 
 const roleRequestSchema = z.object({
   selectedRole: z.enum(ALLOWED_ROLES, {
-    errorMap: () => ({ message: 'Please select a valid role' }),
+    error: 'Please select a valid role',
   }),
   reason: z
     .string()
@@ -35,7 +35,7 @@ const RoleRequestForm = () => {
 
     const result = roleRequestSchema.safeParse({ selectedRole, reason });
     if (!result.success) {
-      const firstError = result.error.errors[0]?.message ?? 'Invalid input';
+      const firstError = result.error.issues[0]?.message ?? 'Invalid input';
       toast({
         title: 'Invalid request',
         description: firstError,
