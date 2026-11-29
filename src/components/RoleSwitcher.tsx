@@ -4,7 +4,7 @@ import { useRoles, Role } from "@/contexts/RoleContext";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { Users, Shield, Crown, TestTube, ChevronDown } from "lucide-react";
 
 export const RoleSwitcher = () => {

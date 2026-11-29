@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => ({
         // keep them cached across app deploys (assets are served immutable)
         // instead of re-downloading them inside every new entry chunk.
         manualChunks: {
-          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-react": ["react", "react-dom", "react-router"],
           "vendor-supabase": ["@supabase/supabase-js"],
         },
       },

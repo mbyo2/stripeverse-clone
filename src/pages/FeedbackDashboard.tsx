@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { SkeletonListRows } from "@/components/ui/skeletons";
 import Header from "@/components/Header";
 import { supabase } from "@/integrations/supabase/client";

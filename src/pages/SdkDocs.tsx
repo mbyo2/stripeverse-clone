@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Code2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 
 // Truth pass (2026-10-26): documents only the SDKs that actually
 // ship — in the public bmaglasspay-connectors repository, under sdk/.

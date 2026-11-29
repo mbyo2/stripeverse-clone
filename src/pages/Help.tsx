@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useFeatureVisibility } from "@/hooks/useFeatureVisibility";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 const Help = () => {
   const [searchTerm, setSearchTerm] = useState('');

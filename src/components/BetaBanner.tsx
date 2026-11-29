@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from "react";
 import { X, AlertTriangle, ExternalLink, Bell } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { useToast } from "@/hooks/use-toast";
 
 interface BetaBannerProps {

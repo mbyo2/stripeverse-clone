@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 import { Home, Wallet, CreditCard, Send, BarChart3, Settings, HelpCircle, List } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

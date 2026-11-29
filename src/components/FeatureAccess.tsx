@@ -10,7 +10,7 @@ import { useFeatureVisibility } from "@/hooks/useFeatureVisibility";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, XCircle, LockIcon, UnlockIcon } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 
 interface FeatureStatusProps {

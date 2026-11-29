@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
 import { DetailPageSkeleton } from "@/components/ui/skeletons";

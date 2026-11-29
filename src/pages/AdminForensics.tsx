@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router";
 import { supabase } from "@/integrations/supabase/client";
 import Header from "@/components/Header";
 import { TablePageSkeleton } from "@/components/ui/skeletons";

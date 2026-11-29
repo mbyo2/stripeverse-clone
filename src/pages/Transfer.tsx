@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import Header from "@/components/Header";
 import TransferForm from "@/components/TransferForm";
 import { Card, CardContent } from "@/components/ui/card";

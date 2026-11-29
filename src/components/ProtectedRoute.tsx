@@ -1,6 +1,6 @@
 
 import { lazy, Suspense } from "react";
-import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRoles, Feature, Role } from "@/contexts/RoleContext";
 import { roleHomePath } from "@/lib/roleVisibility";

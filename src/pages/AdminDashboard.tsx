@@ -13,7 +13,7 @@ import { useRoles } from "@/contexts/RoleContext";
 import { adminDashboardVisibility } from "@/lib/roleVisibility";
 import { supabase } from "@/integrations/supabase/client";
 import { countActiveUsers, activityWindowStart } from "@/utils/adminStats";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Users, Shield, Activity, AlertTriangle, Settings, Database, ScanFace, Globe2, Inbox, ReceiptText, CreditCard, Landmark, Building2, Store, FileSearch } from "lucide-react";
 
 interface UserStat {

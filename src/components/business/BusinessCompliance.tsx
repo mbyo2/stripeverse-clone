@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/accordion";
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 
 interface ComplianceRequirement {

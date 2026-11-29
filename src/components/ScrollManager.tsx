@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { resolveScrollAction, type ScrollLocation } from '@/lib/scrollManager';
 
 // Central scroll management for every route change — see

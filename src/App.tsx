@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider, QueryCache } from "@tanstack/react-query";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter } from "react-router";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { notifyAuthFailure } from "@/lib/authFailureHandler";
 import { prefetchWalletRoutes, scheduleIdle } from "@/lib/routePrefetch";

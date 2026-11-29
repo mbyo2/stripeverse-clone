@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useRoles } from "@/contexts/RoleContext";
 import { useBusinessData } from "@/hooks/useBusinessData";
 import { useCurrency } from "@/contexts/CurrencyContext";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router";
 import { 
   Store, CreditCard, BarChart3, Settings, Shield, Wallet, FileText, 
   Webhook, TrendingUp, Activity, ArrowUpRight, ArrowRight, 

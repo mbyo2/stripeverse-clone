@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import GlobalSearch from "@/components/GlobalSearch";

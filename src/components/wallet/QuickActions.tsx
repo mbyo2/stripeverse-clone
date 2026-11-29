@@ -8,7 +8,7 @@ import {
   Receipt,
   Bitcoin
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useFeatureVisibility } from "@/hooks/useFeatureVisibility";
 import type { FeatureKey } from "@/lib/featureVisibility";
 

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { ArrowDown } from "lucide-react";
 import { FadeIn } from '@/components/animations';
 

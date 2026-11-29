@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Mail, MapPin } from 'lucide-react';
 import Logo from '@/components/Logo';
 import { useFeatureVisibility } from '@/hooks/useFeatureVisibility';

@@ -8,7 +8,7 @@ import { useBusinessData } from "@/hooks/useBusinessData";
 import { displayBusinessName } from "@/utils/merchantDisplay";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { BusinessDashboardSkeleton } from "@/components/ui/skeletons";
 
 const BusinessDashboard = () => {

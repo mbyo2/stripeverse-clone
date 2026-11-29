@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Code2, Key, Shield, Webhook, AlertTriangle, Store } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import ApiPlayground from "@/components/developers/ApiPlayground";
 import DownloadsSection from "@/components/developers/DownloadsSection";
 import { CONNECTORS_REPO_URL } from "@/lib/connectors";

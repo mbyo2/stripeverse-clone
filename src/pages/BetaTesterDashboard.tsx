@@ -12,7 +12,7 @@ import Header from "@/components/Header";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { TestTube, Bug, Star, Lightbulb, AlertCircle, CheckCircle } from "lucide-react";
 
 const BetaTesterDashboard = () => {

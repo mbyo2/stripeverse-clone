@@ -1,6 +1,6 @@
 import { toUserFacingError } from "@/utils/userFacingError";
 import { useState, useEffect, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router';
 import { supabase } from '@/integrations/supabase/client';
 import { CheckoutSkeleton } from '@/components/ui/skeletons';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

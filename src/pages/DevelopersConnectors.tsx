@@ -14,7 +14,7 @@ import {
   Scale,
   Store,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import {
   CONNECTORS_REPO_LICENSE_URL,
   CONNECTORS_REPO_README_URL,

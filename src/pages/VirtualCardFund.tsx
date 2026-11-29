@@ -1,7 +1,7 @@
 import { toUserFacingError } from "@/utils/userFacingError";
 
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router";
 import Header from "@/components/Header";
 import { CardPageSkeleton, FormPageSkeleton } from "@/components/ui/skeletons";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";

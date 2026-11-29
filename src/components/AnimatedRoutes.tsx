@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router';
 import { noteChunkLoadSuccess } from '@/lib/chunkRecovery';
 import { applyPageMeta } from '@/lib/pageMeta';
 import { AnimatePresence } from 'framer-motion';
@@ -45,7 +45,7 @@ const Help = lazy(() => import('@/pages/Help'));
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
 const UpdatePassword = lazy(() => import('@/pages/UpdatePassword'));
 const Pricing = lazy(() => import('@/pages/Pricing'));
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 const Checkout = lazy(() => import('@/pages/Checkout'));
 const SubscriptionTiers = lazy(() => import('@/pages/SubscriptionTiers'));
 const Billing = lazy(() => import('@/pages/Billing'));
