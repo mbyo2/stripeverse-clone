@@ -314,7 +314,6 @@ serve(async (req) => {
           amount: link.amount != null ? Number(link.amount) : null,
           currency: link.currency,
           status: link.status,
-          user_id: link.user_id,
           account_id: link.account_id,
           fee_payer: feePayer,
           fee_rate_percent: feeRate === null ? null : Number(feeRate),

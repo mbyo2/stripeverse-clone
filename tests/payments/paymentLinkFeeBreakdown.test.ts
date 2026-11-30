@@ -138,6 +138,12 @@ describe("payment-link-checkout describe contract (source pin)", () => {
     expect(describeBlock).toContain('status: "limit_reached"');
     expect(describeBlock).toContain("This payment link has reached its payment limit.");
   });
+
+  it("describe does not disclose the merchant user UUID to guests (2026-11-30)", () => {
+    // The pay page never reads describe's user_id (settlement re-fetches
+    // the link server-side), so the UUID is stripped from the guest payload.
+    expect(describeBlock).not.toContain("user_id: link.user_id");
+  });
 });
 
 describe("PublicCheckout render wiring (source pin)", () => {

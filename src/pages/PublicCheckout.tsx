@@ -28,7 +28,6 @@ interface PaymentLinkData {
   amount: number | null;
   currency: string;
   status: string;
-  user_id: string;
   account_id: string | null;
   /** Who funds the platform fee — the link's stored, seller-chosen
    *  value, enforced server-side at settlement. */
