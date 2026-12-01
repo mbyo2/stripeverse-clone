@@ -82,6 +82,27 @@ export function isSelfDecision(actorId: string, subjectUserId: string): boolean 
   return actorId === subjectUserId;
 }
 
+/** Break-glass for a single-admin deployment (see the
+ *  verify-identity header + docs/face-verification.md): a
+ *  super_admin may decide their own verification ONLY when they
+ *  are the only user holding admin or super_admin — i.e. no
+ *  independent reviewer exists, so the separation-of-duties block
+ *  would otherwise deadlock the queue forever (the sole admin's
+ *  own verification can never be decided by anyone). The
+ *  exception stops applying the moment a second admin exists, and
+ *  a decision taken under it is recorded distinctly in the audit
+ *  trail. Pure (unit-tested); the caller supplies the role facts
+ *  from user_roles. */
+export function isSoleSuperAdminDecision(
+  actorIsSuperAdmin: boolean,
+  holderUserIds: string[],
+  actorId: string,
+): boolean {
+  if (!actorIsSuperAdmin) return false;
+  const distinct = new Set(holderUserIds);
+  return distinct.size === 1 && distinct.has(actorId);
+}
+
 /** Draw CHALLENGES_PER_SESSION distinct challenges. `rand` is
  *  injected so tests are deterministic; production passes a
  *  CSPRNG-backed source (crypto.getRandomValues in the edge

@@ -239,7 +239,19 @@ Safety is the acceptance bar for this build (CEO direction,
    service-role function (the route guard is only a UI convenience).
    A reviewer can never decide — or erase — **their own**
    verification (`isSelfDecision`, enforced server-side; the block
-   itself is audited). Decisions are claimed with a **single
+   itself is audited). The single exception is the **sole-super_admin
+   break-glass** (proven necessary live 2026-12-01): when the
+   reviewer holds `super_admin` AND is the only user holding `admin`
+   or `super_admin`, no independent reviewer exists, so the
+   separation-of-duties block would deadlock the queue forever — the
+   sole admin's own verification could never be decided by anyone.
+   In that case only, `admin_decide` allows the self-decision and
+   records it distinctly (`outcome: approved_self_sole_admin` /
+   `rejected_self_sole_admin`, `detail.self_decision_sole_admin:
+   true`). The exception is evaluated from live `user_roles` on
+   every call and stops applying the moment a second admin exists;
+   a plain `admin` can never self-decide, even alone. `admin_erase`
+   has no such exception. Decisions are claimed with a **single
    status-guarded update** (`… WHERE id = ? AND status = 'review'`),
    so concurrent approve/reject races resolve to exactly one winner
    and the loser gets a crafted "already decided" response; the

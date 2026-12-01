@@ -525,6 +525,30 @@ describe("isSelfDecision (separation of duties)", () => {
   });
 });
 
+describe("isSoleSuperAdminDecision (sole-admin break-glass)", () => {
+  it("allows a super_admin who is the only admin/super_admin holder", () => {
+    expect(core.isSoleSuperAdminDecision(true, [USER_A], USER_A)).toBe(true);
+  });
+
+  it("blocks the moment a second admin exists", () => {
+    expect(core.isSoleSuperAdminDecision(true, [USER_A, USER_B], USER_A)).toBe(false);
+    expect(core.isSoleSuperAdminDecision(true, [USER_B, USER_A], USER_A)).toBe(false);
+  });
+
+  it("never allows a plain admin, even alone", () => {
+    expect(core.isSoleSuperAdminDecision(false, [USER_A], USER_A)).toBe(false);
+  });
+
+  it("never allows a non-holder, and never for someone else's row", () => {
+    expect(core.isSoleSuperAdminDecision(true, [USER_A], USER_B)).toBe(false);
+    expect(core.isSoleSuperAdminDecision(true, [], USER_A)).toBe(false);
+  });
+
+  it("dedupes holder rows (one user, several role rows)", () => {
+    expect(core.isSoleSuperAdminDecision(true, [USER_A, USER_A, USER_A], USER_A)).toBe(true);
+  });
+});
+
 describe("sessionAllowed (hourly session ration)", () => {
   it("allows under the cap and blocks at it", () => {
     expect(core.MAX_SESSIONS_PER_HOUR).toBe(30);

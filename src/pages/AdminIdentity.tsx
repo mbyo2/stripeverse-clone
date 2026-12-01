@@ -20,6 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { format } from "date-fns";
 import PageErrorState from "@/components/PageErrorState";
+import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { useIdentityReviewQueue, useInvalidateIdentity } from "@/hooks/useIdentity";
 import {
@@ -56,6 +57,7 @@ function PhotoPanel({ title, url }: { title: string; url: string | null }) {
 
 export default function AdminIdentity() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const invalidate = useInvalidateIdentity();
   const queueQuery = useIdentityReviewQueue();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -283,6 +285,19 @@ export default function AdminIdentity() {
                     same person on a second account.
                   </AlertDescription>
                 </Alert>
+
+                {selected.user_id === user?.id && (
+                  <Alert>
+                    <AlertTitle>This verification is yours</AlertTitle>
+                    <AlertDescription>
+                      Normally another admin would decide it. If you are
+                      the only admin on the platform, your decision here
+                      is recorded in the audit log as a sole-admin
+                      self-decision; once another admin joins, your own
+                      verifications go back to needing their review.
+                    </AlertDescription>
+                  </Alert>
+                )}
 
                 <div className="space-y-2">
                   <Label htmlFor="identity-notes">

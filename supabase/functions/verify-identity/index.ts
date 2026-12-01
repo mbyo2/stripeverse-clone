@@ -34,7 +34,13 @@
 //   admin_decide   → (admin) approve (enrols the stored pending
 //                    embedding AFTER winning a status-guarded claim
 //                    on the row) or reject, with notes. An admin can
-//                    never decide their own verification.
+//                    never decide their own verification — except the
+//                    sole-super_admin break-glass: when the reviewer
+//                    is the ONLY admin on the platform, no
+//                    independent reviewer exists, so the decision is
+//                    allowed and recorded distinctly in the audit
+//                    trail (outcome *_self_sole_admin). The exception
+//                    stops applying the moment a second admin exists.
 //   admin_erase    → (admin) the erasure path: deletes the subject's
 //                    evidence files, pending embeddings and enrolment,
 //                    and tombstones their verification rows. An admin
@@ -67,6 +73,7 @@ import {
   drawChallenges,
   findDedupeHits,
   isSelfDecision,
+  isSoleSuperAdminDecision,
   isUuid,
   MAX_SESSIONS_PER_HOUR,
   MAX_SUBMISSIONS_PER_24H,
@@ -119,6 +126,31 @@ async function isAdmin(admin: any, userId: string): Promise<boolean> {
     .in("role", ["admin", "super_admin"])
     .maybeSingle();
   return !!data;
+}
+
+/** Sole-admin break-glass (see identity-core): true only when the
+ *  actor holds super_admin AND is the only user holding admin or
+ *  super_admin — i.e. no independent reviewer exists. The rule is
+ *  evaluated on every call from live user_roles, so the exception
+ *  stops applying the moment a second admin is added. A plain
+ *  admin can never self-decide, even alone. */
+async function isSoleSuperAdmin(admin: any, userId: string): Promise<boolean> {
+  const { data: superRow } = await admin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "super_admin")
+    .maybeSingle();
+  if (!superRow) return false;
+  const { data: holders } = await admin
+    .from("user_roles")
+    .select("user_id")
+    .in("role", ["admin", "super_admin"]);
+  return isSoleSuperAdminDecision(
+    true,
+    (holders ?? []).map((h: any) => h.user_id as string),
+    userId,
+  );
 }
 
 async function faceVerificationEnabled(admin: any): Promise<boolean> {
@@ -664,8 +696,18 @@ async function handleAdminDecide(admin: any, user: any, body: any) {
     return fail(404, "not_found", "That verification could not be found.");
   }
   // Separation of duties: a reviewer never decides their own
-  // verification, and the block itself is audited.
-  if (isSelfDecision(user.id, row.user_id)) {
+  // verification, and the block itself is audited. The single
+  // exception is the sole-super_admin break-glass: when the
+  // reviewer is the ONLY admin on the platform, no independent
+  // reviewer exists, so the block would deadlock the queue
+  // forever (proven live 2026-12-01: the sole super_admin's own
+  // verification sat undecidable since 2026-10-24). The exception
+  // is evaluated from live user_roles on every call and stops
+  // applying the moment a second admin exists.
+  const soleAdminSelfDecision =
+    isSelfDecision(user.id, row.user_id) &&
+    (await isSoleSuperAdmin(admin, user.id));
+  if (isSelfDecision(user.id, row.user_id) && !soleAdminSelfDecision) {
     await writeAudit(admin, {
       userId: row.user_id,
       actorId: user.id,
@@ -787,12 +829,18 @@ async function handleAdminDecide(admin: any, user: any, body: any) {
     }
   }
 
+  // A sole-admin self-decision is recorded distinctly so it
+  // stands out in the audit trail / forensics: it is the one
+  // case where reviewer and subject are the same person.
   await writeAudit(admin, {
     userId: row.user_id,
     actorId: user.id,
     action: "admin_decision",
-    outcome: next,
-    detail: { verification_id: verificationId },
+    outcome: soleAdminSelfDecision ? `${next}_self_sole_admin` : next,
+    detail: {
+      verification_id: verificationId,
+      ...(soleAdminSelfDecision ? { self_decision_sole_admin: true } : {}),
+    },
   });
   return json(200, { success: true, status: next });
 }
