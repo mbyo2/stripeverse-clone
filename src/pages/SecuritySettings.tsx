@@ -3,6 +3,9 @@ import Header from "@/components/Header";
 import SecurityDashboard from "@/components/SecurityDashboard";
 import SecurityStatus from "@/components/SecurityStatus";
 import SecurityAlert from "@/components/security/SecurityAlert";
+import { WithdrawalAllowlistCard } from "@/components/security/WithdrawalAllowlistCard";
+import { AntiPhishingCard } from "@/components/security/AntiPhishingCard";
+import { SessionsCard } from "@/components/security/SessionsCard";
 import { EnhancedSecuritySettings } from "@/components/security/EnhancedSecuritySettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,12 +31,21 @@ const SecuritySettings = () => {
         />
 
         <Tabs defaultValue="enhanced" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5">
             <TabsTrigger value="enhanced">Enhanced Security</TabsTrigger>
+            <TabsTrigger value="wallet">Wallet Safety</TabsTrigger>
             <TabsTrigger value="dashboard">Security Dashboard</TabsTrigger>
             <TabsTrigger value="status">Security Status</TabsTrigger>
             <TabsTrigger value="encryption">Data Protection</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="wallet">
+            <div className="grid gap-6">
+              <WithdrawalAllowlistCard />
+              <AntiPhishingCard />
+              <SessionsCard />
+            </div>
+          </TabsContent>
 
           <TabsContent value="enhanced">
             <EnhancedSecuritySettings />

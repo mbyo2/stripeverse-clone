@@ -29,6 +29,7 @@ import { useMoonpay } from "@/hooks/useMoonpay";
 import { useFeatureVisibility } from "@/hooks/useFeatureVisibility";
 import { MOONPAY_COMING_SOON_COPY, MOONPAY_COMING_SOON_LABEL } from "@/config/moonpay";
 import { LightningSend } from "@/components/bitcoin/LightningSend";
+import { authorizeSend } from "@/lib/sendSafety";
 import { LnurlSend } from "@/components/bitcoin/LnurlSend";
 import { QrScanButton } from "@/components/QrScanButton";
 import {
@@ -337,6 +338,9 @@ function SendOnchain({
   // One idempotency key per send intent: a retried click can never
   // broadcast twice. Reset only after a completed send.
   const [idemKey, setIdemKey] = useState(() => crypto.randomUUID());
+  // Send-safety gate (20261260): allowlist + authenticator step-up.
+  const [stepUpCode, setStepUpCode] = useState("");
+  const [stepUpNeeded, setStepUpNeeded] = useState(false);
   const [result, setResult] = useState<
     | { kind: "broadcast"; txid: string; fee_sats: number }
     | { kind: "verifying"; txid: string | null; message: string }
@@ -524,8 +528,46 @@ function SendOnchain({
     return false;
   };
 
+  /**
+   * Send-safety gate (migration 20261260): runs BEFORE the send is
+   * attempted. The server re-checks everything and a trigger on
+   * btc_withdrawals is the hard backstop; this call exists so the
+   * user gets the specific, plain-language reason (allowlist,
+   * cooling-off, authenticator step-up) instead of a failed send.
+   * Returns true when the send may proceed.
+   */
+  const passSendSafetyGate = async (): Promise<boolean> => {
+    const res = await authorizeSend(
+      address.trim(),
+      Number(sats),
+      stepUpCode.trim() || null,
+    );
+    if (res.ok) {
+      setStepUpNeeded(false);
+      setStepUpCode("");
+      return true;
+    }
+    if (res.code === "STEP_UP_REQUIRED") {
+      setStepUpNeeded(true);
+      toast({
+        title: "One more check",
+        description:
+          res.message ??
+          "Enter your authenticator code to confirm this withdrawal.",
+      });
+      return false;
+    }
+    toast({
+      title: "Withdrawal stopped",
+      description: res.message ?? "This withdrawal was stopped by a safety check.",
+      variant: "destructive",
+    });
+    return false;
+  };
+
   const send = async () => {
     if (!destinationReady()) return;
+    if (!(await passSendSafetyGate())) return;
     setSending(true);
     try {
       const { data, error } = await supabase.functions.invoke("btc-onchain", {
@@ -593,6 +635,7 @@ function SendOnchain({
    */
   const queue = async () => {
     if (!destinationReady()) return;
+    if (!(await passSendSafetyGate())) return;
     setSending(true);
     try {
       const { data, error } = await supabase.functions.invoke("btc-onchain", {
@@ -776,6 +819,25 @@ function SendOnchain({
               Sends right away on its own, at the current network rate.
             </span>
           </button>
+        </div>
+      )}
+      {stepUpNeeded && (
+        <div className="grid gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
+          <Label htmlFor="stepUpCode">Authenticator code</Label>
+          <Input
+            id="stepUpCode"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="6-digit code"
+            maxLength={6}
+            value={stepUpCode}
+            onChange={(e) => setStepUpCode(e.target.value.replace(/\D/g, ""))}
+          />
+          <p className="text-xs text-muted-foreground">
+            This withdrawal is above your safety threshold, so it needs the
+            current code from your authenticator app. Enter it, then press
+            Send again.
+          </p>
         </div>
       )}
       <Button

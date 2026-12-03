@@ -68,6 +68,7 @@ const VerifyIdentity = lazy(() => import('@/pages/VerifyIdentity'));
 const UssdAccess = lazy(() => import('@/pages/UssdAccess'));
 const WalletReconciliationPage = lazy(() => import('@/pages/WalletReconciliationPage'));
 const About = lazy(() => import('@/pages/About'));
+const Transparency = lazy(() => import('@/pages/Transparency'));
 const Contact = lazy(() => import('@/pages/Contact'));
 const Blog = lazy(() => import('@/pages/Blog'));
 const Faq = lazy(() => import('@/pages/Faq'));
@@ -231,6 +232,7 @@ const AnimatedRoutes = () => {
         <Route path="/subscription-tiers" element={<PageTransition><SubscriptionTiers /></PageTransition>} />
         <Route path="/checkout/*" element={<FeatureRouteGate feature="legacyCheckout" publicRoute><PageTransition><Checkout /></PageTransition></FeatureRouteGate>} />
         <Route path="/about" element={<PageTransition><About /></PageTransition>} />
+        <Route path="/transparency" element={<PageTransition><Transparency /></PageTransition>} />
         <Route path="/contact" element={<PageTransition><Contact /></PageTransition>} />
         <Route path="/blog" element={<PageTransition><Blog /></PageTransition>} />
         <Route path="/faq" element={<PageTransition><Faq /></PageTransition>} />

@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, CheckCircle, AlertTriangle } from "lucide-react";
 import QRCode from "qrcode.react";
+import { recordSecurityEvent } from "@/lib/securityEvents";
 
 interface TwoFactorSetupProps {
   onComplete?: () => void;
@@ -44,6 +45,7 @@ const TwoFactorSetup = ({ onComplete, onCancel }: TwoFactorSetupProps) => {
       const isValid = await verify2FA(verificationCode);
       
       if (isValid) {
+        void recordSecurityEvent("two_factor_enabled");
         setStep('complete');
         toast({
           title: "2FA enabled successfully",

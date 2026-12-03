@@ -162,6 +162,7 @@ const EXACT: Record<string, ReactNode> = {
   "/fraud-rules": <ListPageSkeleton />,
   "/api-rate-limits": <ListPageSkeleton />,
   "/about": <ContentPageSkeleton />,
+  "/transparency": <StatGridPageSkeleton />,
   "/contact": <ContentPageSkeleton />,
   "/blog": <ContentPageSkeleton />,
   "/faq": <ContentPageSkeleton />,

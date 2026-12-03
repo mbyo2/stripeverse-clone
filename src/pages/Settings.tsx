@@ -19,6 +19,7 @@ import { useFeatureVisibility } from "@/hooks/useFeatureVisibility";
 import { useNavigate, Link } from "react-router";
 import { CurrencySelector } from "@/components/CurrencySelector";
 import { supabase } from "@/integrations/supabase/client";
+import { recordSecurityEvent } from "@/lib/securityEvents";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePlatformSettings } from "@/hooks/useSubaccounts";
 import { computePaymentLinkBreakdown, type FeePayer } from "@/utils/splitPayments";
@@ -187,6 +188,7 @@ const Settings = () => {
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
+      void recordSecurityEvent("password_changed");
       setNewPassword('');
       setConfirmPassword('');
       toast({ title: "Password Updated", description: "Your password has been changed. Use it the next time you sign in." });

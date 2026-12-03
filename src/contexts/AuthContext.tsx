@@ -20,6 +20,7 @@ import {
 } from "@/lib/authFailure";
 import { setAuthFailureHandler } from "@/lib/authFailureHandler";
 import { hasPersistedSession } from "@/lib/sessionHint";
+import { recordLoginSecurityEvent } from "@/lib/securityEvents";
 
 export type { RecoveryOutcome };
 
@@ -248,6 +249,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         // Track session in database
         if (session?.user) {
+          // Security telemetry: record the sign-in (new devices are
+          // flagged and notified) via the actor-bound RPC.
+          if (event === "SIGNED_IN") {
+            setTimeout(() => {
+              void recordLoginSecurityEvent(session.user);
+            }, 0);
+          }
           setTimeout(async () => {
             try {
               await supabase.from('user_sessions').insert({
