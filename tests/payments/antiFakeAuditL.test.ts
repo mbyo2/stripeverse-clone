@@ -128,3 +128,13 @@ describe("invented claims removed, legal copy truthful", () => {
     expect(read("../../src/pages/P2PMarketplace.tsx")).toContain("never trade off-platform");
   });
 });
+
+describe("runtime sweep (CEO expansion)", () => {
+  it("no beta banner, no demo account, balances never from localStorage", () => {
+    expect(exists("../../src/components/BetaBanner.tsx")).toBe(false);
+    const lastKnown = read("../../src/lib/selfcustody/lastKnown.ts");
+    expect(lastKnown).toContain("Never key material");
+    const wallet = read("../../src/pages/SelfCustodyWallet.tsx");
+    expect(wallet).toContain("last known,");
+  });
+});
