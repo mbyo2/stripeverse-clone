@@ -22,7 +22,7 @@
 //   the atomic RPC either moves both legs or neither.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0'
-import { requireCronSecret } from "../_shared/auth.ts"
+import { requireCronCaller } from "../_shared/auth.ts"
 import { assertAccountNotFrozen } from "../_shared/account-freeze.ts"
 
 const corsHeaders = {
@@ -38,13 +38,19 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const cronErr = requireCronSecret(req, corsHeaders)
-    if (cronErr) return cronErr
-
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     )
+
+    // pg_cron authenticates with the DB-held token (migration
+    // 20261286); CRON_SECRET still works for manual runs. The old
+    // requireCronSecret-only guard 401'd every cron tick because
+    // pg_cron never sent the header.
+    const cronErr = await requireCronCaller(
+      req, corsHeaders, 'scheduled-payments', supabase,
+    )
+    if (cronErr) return cronErr
 
     const now = new Date().toISOString()
 
