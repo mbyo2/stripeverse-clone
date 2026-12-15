@@ -88,6 +88,8 @@ export const UsdtWalletCard = () => {
     0,
   );
   const anyLoaded = rows.some((r) => r.raw !== null);
+  const loadedCount = rows.filter((r) => r.raw !== null).length;
+  const partialTotal = anyLoaded && loadedCount < rows.length;
   const selectedRow = rows.find((r) => r.token.chainId === selectedChainId);
 
   // Native balance on the selected chain — a send needs it for gas.
@@ -148,7 +150,15 @@ export const UsdtWalletCard = () => {
       setFormError(parsed.error);
       return null;
     }
-    if (selectedRow?.raw !== null && selectedRow?.raw !== undefined && parsed.baseUnits > selectedRow.raw) {
+    if (!selectedRow || selectedRow.raw === null) {
+      setFormError(`Your ${token.chainLabel} USDT balance could not be read, so this send cannot be checked. Refresh and try again — nothing was sent.`);
+      return null;
+    }
+    if (noGas) {
+      setFormError(`You hold no ${nativeSymbol} on ${token.chainLabel} for the network fee, so this transfer cannot be sent yet.`);
+      return null;
+    }
+    if (parsed.baseUnits > selectedRow.raw) {
       setFormError(
         `Amount exceeds your ${token.chainLabel} USDT balance (${formatTokenAmount(selectedRow.raw, token.decimals)} USDT).`,
       );
@@ -240,7 +250,7 @@ export const UsdtWalletCard = () => {
       <CardContent className="space-y-6">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Total USDT across chains
+            Total USDT across chains{partialTotal ? ` (partial — ${loadedCount} of ${rows.length} chains loaded)` : ""}
           </p>
           <p className="text-3xl font-semibold tabular-nums">
             {anyLoaded

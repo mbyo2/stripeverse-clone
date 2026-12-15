@@ -135,6 +135,30 @@ export function detectDefaultCurrency(
   }
 }
 
+/**
+ * Selector-level FX status. "Live" only when EVERY ordered pair among
+ * the supported display currencies resolves to a live rate — the old
+ * any-row-live check called the feed live when one pair (say GBP→EUR)
+ * was fresh while the ZMW→USD rate a balance actually converted at
+ * had expired (swarm A QA). Any stale/missing pair with rows held is
+ * honestly "stale"; no rows at all is loading/unavailable.
+ */
+export function computeRatesStatus(
+  rows: ExchangeRateRow[],
+  fetched: boolean,
+  now: Date = new Date(),
+): RatesStatus {
+  if (rows.length === 0) return fetched ? 'unavailable' : 'loading';
+  for (const from of SUPPORTED_CURRENCIES) {
+    for (const to of SUPPORTED_CURRENCIES) {
+      if (from.code === to.code) continue;
+      const rate = resolveDisplayRate(rows, from.code, to.code, now);
+      if (!rate || rate.stale) return 'stale';
+    }
+  }
+  return 'live';
+}
+
 export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currency, setCurrencyState] = useState<SupportedCurrency>(() => {
     if (typeof window !== 'undefined') {
@@ -222,16 +246,10 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     );
   }, [rateRows]);
 
-  const ratesStatus: RatesStatus = useMemo(() => {
-    if (rateRows.length === 0) return ratesFetched ? 'unavailable' : 'loading';
-    const now = Date.now();
-    const anyLive = rateRows.some(
-      (r) =>
-        new Date(r.valid_from).getTime() <= now &&
-        (r.valid_until == null || new Date(r.valid_until).getTime() >= now),
-    );
-    return anyLive ? 'live' : 'stale';
-  }, [rateRows, ratesFetched]);
+  const ratesStatus: RatesStatus = useMemo(
+    () => computeRatesStatus(rateRows, ratesFetched),
+    [rateRows, ratesFetched],
+  );
 
   const formatAmount = useCallback((amount: number, overrideCurrency?: SupportedCurrency): string => {
     const currToUse = overrideCurrency || currency;

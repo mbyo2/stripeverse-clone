@@ -496,7 +496,6 @@ const Markets = () => {
                           key={coin.symbol}
                           className={`cursor-pointer hover:bg-muted/60 ${isSelected ? "bg-muted/40" : ""}`}
                           onClick={() => setSelectedSymbol(coin.symbol)}
-                          aria-selected={isSelected}
                         >
                           <td className="px-4 py-3 sm:px-5">
                             <button
@@ -516,8 +515,16 @@ const Markets = () => {
                             </button>
                           </td>
                           <td className="px-2 py-3">
-                            <span className="font-bold text-card-foreground">{coin.symbol}</span>{" "}
-                            <span className="text-muted-foreground">{coin.name}</span>
+                            <button
+                              type="button"
+                              aria-label={`View ${coin.symbol} chart`}
+                              aria-pressed={isSelected}
+                              className="rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              onClick={(e) => { e.stopPropagation(); setSelectedSymbol(coin.symbol); }}
+                            >
+                              <span className="font-bold text-card-foreground">{coin.symbol}</span>{" "}
+                              <span className="text-muted-foreground">{coin.name}</span>
+                            </button>
                           </td>
                           <td className="px-2 py-3 text-right font-semibold tabular-nums text-card-foreground">
                             {stats ? formatPrice(stats.price) : statsQuery.isLoading ? "…" : "Unavailable"}

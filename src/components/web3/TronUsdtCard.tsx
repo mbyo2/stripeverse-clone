@@ -85,11 +85,11 @@ export const TronUsdtCard = () => {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="T…"
-              className="font-mono"
+              className="min-w-0 flex-1 font-mono"
               autoComplete="off"
               spellCheck={false}
             />
-            <Button type="button" onClick={check} disabled={loading || !address.trim()}>
+            <Button type="button" className="shrink-0" onClick={check} disabled={loading || !address.trim()}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Check balance
             </Button>
