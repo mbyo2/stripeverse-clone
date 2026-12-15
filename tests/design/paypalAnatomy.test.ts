@@ -176,7 +176,10 @@ describe("wave 2: bitcoin wallets and history", () => {
   const bw = read("src/pages/BitcoinWallet.tsx");
 
   it("custodial wallet: greeting title, sky balance hero, hero number", () => {
-    expect(bw).toContain('className="text-greeting mb-6"');
+    // PIN MOVED (integration I, 2026-12-15): scope badges sit beside
+    // the greeting, so mb-6 moved to the flex wrapper around the h1.
+    expect(bw).toContain('<h1 className="text-greeting">Bitcoin Wallet</h1>');
+    expect(bw).toContain('className="flex flex-wrap items-center gap-3 mb-6"');
     expect(bw).toContain("bg-[#60CDFF] dark:bg-card");
     expect(bw).toContain('<p className="text-heronum tabular-nums">{btcBalance}</p>');
   });
