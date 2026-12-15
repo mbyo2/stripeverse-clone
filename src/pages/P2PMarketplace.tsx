@@ -81,7 +81,7 @@ export default function P2PMarketplace() {
   return (
     <P2pShell
       title="P2P Marketplace"
-      subtitle="Trade Bitcoin directly with other people. Every trade is protected by escrow — the BTC locks before you pay, and only releases when the seller confirms the money arrived in their own account."
+      subtitle="Trade Bitcoin directly with other people. Escrow locks the BTC before you pay and releases it when the seller confirms payment arrived — but you trade with other users, not BMaGlass Pay: off-platform payments can be faked or reversed, so never release before verifying money in your own account, and never trade off-platform."
     >
       {/* Price header */}
       <Card className="mb-6">

@@ -123,9 +123,12 @@ export const useProcessBulkPayment = () => {
       for (const item of items) {
         const amount = Number(item.amount);
         try {
-          // Resolve recipient to a platform user by phone or email when possible.
-          // External recipients (bank accounts) settle as to_user_id=null —
-          // funds leave the sender's wallet and the disbursement is recorded.
+          // Resolve recipient to a platform user by phone or email.
+          // External recipients (bank accounts) have NO disbursement
+          // rail: they must fail honestly below, never debit into
+          // the void as a null-recipient transfer (anti-fake audit
+          // 2026-12-15 — that path took money and marked the item
+          // completed with nobody paid).
           let toUserId: string | null = null;
           if (item.recipient_phone || item.recipient_email) {
             // Resolve through the find_transfer_recipient RPC, like
@@ -154,6 +157,12 @@ export const useProcessBulkPayment = () => {
                 break;
               }
             }
+          }
+
+          if (!toUserId) {
+            throw new Error(
+              'Recipient is not a BMaGlass account and external bank disbursement is not connected yet — this item was not paid and no money was taken. Add the recipient\'s BMaGlass email or phone number to pay them.',
+            );
           }
 
           const { data, error } = await supabase.functions.invoke('atomic-transfer', {

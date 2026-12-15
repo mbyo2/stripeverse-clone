@@ -220,42 +220,18 @@ async function generateWebhookSignature(payload: WebhookPayload, businessId: str
   }
 }
 
-/**
- * Logs a webhook event to the database
- */
-async function logWebhookEvent(eventLog: WebhookEventLog): Promise<void> {
-  try {
-    // Temporarily disable webhook logging since table doesn't exist yet
-    console.log('Webhook event would be logged:', {
-      event_id: eventLog.event_id,
-      webhook_url: eventLog.webhook_url,
-      event_type: eventLog.event_type,
-      status: eventLog.status
-    });
-  } catch (error) {
-    console.error('Error logging webhook event:', error);
-  }
-}
+// Delivery logging is NOT done client-side: the server-side
+// dispatch-webhook / merchant webhook ledger is the record of truth.
+// These helpers are explicit no-ops (anti-fake audit 2026-12-15 —
+// they previously console-logged a placeholder, implying a log
+// existed). They never claim a log was written.
+async function logWebhookEvent(_eventLog: WebhookEventLog): Promise<void> {}
 
-/**
- * Updates the status of a webhook event log
- */
 async function updateWebhookEventLog(
-  eventId: string, 
-  status: 'success' | 'failed' | 'retrying',
-  errorMessage?: string
-): Promise<void> {
-  try {
-    // Temporarily disable webhook log updates since function doesn't exist yet
-    console.log('Webhook log update would be performed:', {
-      event_id: eventId,
-      status,
-      error_message: errorMessage
-    });
-  } catch (error) {
-    console.error('Error updating webhook event log:', error);
-  }
-}
+  _eventId: string,
+  _status: 'success' | 'failed' | 'retrying',
+  _errorMessage?: string
+): Promise<void> {}
 
 /**
  * Helper function to trigger a test webhook for a business

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Header from '@/components/Header';
-import { Shield, Check, AlertTriangle, CreditCard, FileCheck, Lock, Eye, Download, FileBadge, CheckCircle } from 'lucide-react';
+import { Shield, Check, AlertTriangle, CreditCard, FileCheck, Lock, Eye, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from "@/hooks/use-toast";
 import { Link, useNavigate } from 'react-router';
@@ -26,13 +25,6 @@ const Compliance = () => {
   const [kycLevel, setKycLevel] = useState<KycLevel>(KycLevel.NONE);
   const [kycStatus, setKycStatus] = useState<KycStatus>(KycStatus.NOT_STARTED);
   const [loading, setLoading] = useState(true);
-  const [complianceScore, setComplianceScore] = useState(0);
-  const [documentList, setDocumentList] = useState([
-    { id: 1, name: 'Terms of Service', accepted: false },
-    { id: 2, name: 'Privacy Policy', accepted: false },
-    { id: 3, name: 'AML Policy', accepted: false },
-    { id: 4, name: 'KYC Requirements', accepted: false }
-  ]);
   
   useEffect(() => {
     const fetchKycStatus = async () => {
@@ -77,7 +69,6 @@ const Compliance = () => {
           }
         }
         
-        calculateComplianceScore(data.level as KycLevel);
       } catch (error) {
         console.error("Error fetching KYC status:", error);
         toast({
@@ -115,46 +106,6 @@ const Compliance = () => {
     };
   }, []);
   
-  const handleDocumentAccept = (id: number) => {
-    setDocumentList(prev => 
-      prev.map(doc => 
-        doc.id === id ? { ...doc, accepted: !doc.accepted } : doc
-      )
-    );
-    
-    setTimeout(() => {
-      calculateComplianceScore(kycLevel);
-    }, 100);
-  };
-  
-  const calculateComplianceScore = (level: KycLevel) => {
-    let score = 0;
-    
-    switch(level) {
-      case KycLevel.FULL:
-        score += 60;
-        break;
-      case KycLevel.BASIC:
-        score += 30;
-        break;
-      case KycLevel.NONE:
-        score += 0;
-        break;
-    }
-    
-    const acceptedDocsCount = documentList.filter(doc => doc.accepted).length;
-    score += acceptedDocsCount * 10;
-    
-    setComplianceScore(score);
-  };
-  
-  const downloadDocument = (documentName: string) => {
-    toast({
-      title: "Document Download",
-      description: `${documentName} would be downloaded in a real implementation.`,
-    });
-  };
-  
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <Header />
@@ -180,17 +131,12 @@ const Compliance = () => {
                   <TabsContent value="status" className="mt-6">
                     <div className="space-y-8">
                        <div className="bg-card border border-border rounded-lg p-6">
-                        <h2 className="text-lg font-semibold mb-4">Your Compliance Score</h2>
-                        <div className="mb-2 flex justify-between">
-                          <span className="text-sm text-muted-foreground">Compliance Level: {complianceScore}%</span>
-                          <span className="text-sm font-medium">
-                            {complianceScore < 40 ? 'Non-Compliant' : 
-                             complianceScore < 70 ? 'Partially Compliant' : 
-                             'Fully Compliant'}
-                          </span>
-                        </div>
-                        <Progress value={complianceScore} className="h-2" />
-                        
+                        <h2 className="text-lg font-semibold mb-4">Your verification status</h2>
+                        <p className="text-sm text-muted-foreground">
+                          There is no compliance score: your status is your identity
+                          verification level below. Features that need verification ask
+                          for it when you use them.
+                        </p>
                         <div className="mt-8">
                           <h3 className="font-medium mb-3">Compliance Requirements</h3>
                           <ul className="space-y-3">
@@ -202,11 +148,8 @@ const Compliance = () => {
                               <span>Identity Verification (KYC)</span>
                             </li>
                             <li className="flex items-start">
-                              {documentList.filter(d => d.accepted).length === documentList.length ? 
-                                <CheckCircle className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" /> : 
-                                <AlertTriangle className="h-5 w-5 text-amber-500 mr-2 mt-0.5 flex-shrink-0" />
-                              }
-                              <span>Policy Acceptance</span>
+                              <CheckCircle className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
+                              <span>Terms of Service and Privacy Policy apply to your account (see Required Documents)</span>
                             </li>
                           </ul>
                           
@@ -228,38 +171,20 @@ const Compliance = () => {
                   </TabsContent>
                   
                   <TabsContent value="documents" className="mt-6">
-                    <div className="space-y-6">
-                      {documentList.map((doc) => (
-                        <div key={doc.id} className="flex items-center justify-between border-b border-border pb-4">
-                          <div className="flex items-center">
-                            <FileBadge className="h-5 w-5 text-primary mr-3" />
-                            <span>{doc.name}</span>
-                          </div>
-                          <div className="flex items-center space-x-3">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              onClick={() => downloadDocument(doc.name)}
-                            >
-                              <Download className="h-4 w-4 mr-1" />
-                              View
-                            </Button>
-                            <Button 
-                              variant={doc.accepted ? "default" : "outline"}
-                              size="sm"
-                              onClick={() => handleDocumentAccept(doc.id)}
-                            >
-                              {doc.accepted ? 'Accepted' : 'Accept'}
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    
-                    <div className="bg-accent/50 p-4 rounded-lg mt-6 border border-accent">
-                      <p className="text-sm text-muted-foreground">
-                        You need to review and accept all policy documents to achieve full compliance status.
-                        This will ensure that you understand our terms, privacy policies, and anti-money laundering requirements.
+                    <div className="space-y-4 text-sm text-muted-foreground">
+                      <p>
+                        The documents that govern your account are published and readable
+                        in full. There is no separate acceptance step to complete here —
+                        using BMaGlass Pay means these terms apply.
+                      </p>
+                      <ul className="space-y-3">
+                        <li><Link to="/terms-of-service" className="text-primary hover:underline">Terms of Service</Link></li>
+                        <li><Link to="/privacy-policy" className="text-primary hover:underline">Privacy Policy</Link></li>
+                      </ul>
+                      <p>
+                        A standalone AML policy and KYC requirements document are not
+                        published yet. Identity verification requirements are explained
+                        in context when a feature asks for verification.
                       </p>
                     </div>
                   </TabsContent>
@@ -288,7 +213,7 @@ const Compliance = () => {
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            <span>Compliant with the National Payment Systems Act of Zambia</span>
+                            <span>Building operations to comply with the National Payment Systems Act of Zambia — authorisation pending, no licence claimed</span>
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
@@ -300,7 +225,7 @@ const Compliance = () => {
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            <span>Regular compliance audits and reporting</span>
+                            <span>Transaction records kept for regulatory reporting as authorisation progresses</span>
                           </li>
                         </ul>
                       </div>
@@ -322,11 +247,11 @@ const Compliance = () => {
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            <span>Real-time fraud monitoring and prevention</span>
+                            <span>Fraud monitoring on transactions and account activity</span>
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            <span>Regular penetration testing and security assessments</span>
+                            <span>Internal security reviews and audit logging</span>
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />

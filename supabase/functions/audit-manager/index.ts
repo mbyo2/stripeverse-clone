@@ -315,7 +315,9 @@ async function backupAuditLogs(supabaseClient: any, filters: any) {
     throw new Error(`Failed to fetch audit logs for backup: ${error.message}`)
   }
 
-  // In production, upload to secure storage (S3, etc.)
+  // Anti-fake audit 2026-12-15: nothing is stored anywhere by this
+  // action. It returns the export payload to the caller and says so;
+  // it must never claim a stored backup exists.
   const backupData = {
     backup_created_at: new Date().toISOString(),
     record_count: auditLogs.length,
@@ -323,14 +325,14 @@ async function backupAuditLogs(supabaseClient: any, filters: any) {
     data: auditLogs
   }
 
-  // For now, return the backup data
-  // In production, this would be stored securely and return a backup ID
   return new Response(
     JSON.stringify({
-      backup_id: `backup_${Date.now()}`,
-      status: 'completed',
+      status: 'exported_not_stored',
+      stored: false,
+      message: 'Audit logs exported in this response only. No backup was stored.',
       record_count: auditLogs.length,
-      size_bytes: JSON.stringify(backupData).length
+      size_bytes: JSON.stringify(backupData).length,
+      data: backupData,
     }),
     {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

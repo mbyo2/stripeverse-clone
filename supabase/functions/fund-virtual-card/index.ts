@@ -88,6 +88,22 @@ serve(async (req) => {
       throw new Error("Virtual card not found");
     }
 
+    // Anti-fake hard bar (2026-12-15): funding a locally invented
+    // card debits real wallet money (plus a fee credited to nobody)
+    // into a balance that cannot be spent anywhere. Only an
+    // issuer-backed Mastercard card, with the issuer configured,
+    // may be funded. Everything else refuses before any debit.
+    if (!(Deno.env.get("MASTERCARD_ENV") && card.provider === "mastercard")) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          status: "not_configured",
+          error: "This card is not connected to a card issuer yet, so it cannot be funded. No money was taken from your wallet.",
+        }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     // Resolve the funding wallet: the card's own bound wallet.
     // The old code selected by user_id with .single(), which throws
     // for anyone holding more than one wallet (the normal case:

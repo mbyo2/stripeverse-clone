@@ -1,7 +1,6 @@
 import React from 'react';
 import Header from "@/components/Header";
 import SecurityDashboard from "@/components/SecurityDashboard";
-import SecurityStatus from "@/components/SecurityStatus";
 import SecurityAlert from "@/components/security/SecurityAlert";
 import { WithdrawalAllowlistCard } from "@/components/security/WithdrawalAllowlistCard";
 import { AntiPhishingCard } from "@/components/security/AntiPhishingCard";
@@ -23,19 +22,12 @@ const SecuritySettings = () => {
             Monitor your account security and manage access controls
           </p>
         </div>
-        {/* Security Patches Applied Alert */}
-        <SecurityAlert
-          type="success"
-          title="Critical Security Patches Applied"
-          description="Your account has been upgraded with the latest security enhancements including encrypted card storage and role escalation protection."
-        />
 
         <Tabs defaultValue="enhanced" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5">
+          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-4">
             <TabsTrigger value="enhanced">Enhanced Security</TabsTrigger>
             <TabsTrigger value="wallet">Wallet Safety</TabsTrigger>
             <TabsTrigger value="dashboard">Security Dashboard</TabsTrigger>
-            <TabsTrigger value="status">Security Status</TabsTrigger>
             <TabsTrigger value="encryption">Data Protection</TabsTrigger>
           </TabsList>
 
@@ -55,10 +47,6 @@ const SecuritySettings = () => {
             <SecurityDashboard />
           </TabsContent>
 
-          <TabsContent value="status">
-            <SecurityStatus />
-          </TabsContent>
-
           <TabsContent value="encryption">
             <div className="grid gap-6">
               <Card>
@@ -74,7 +62,7 @@ const SecuritySettings = () => {
                       <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
                       <div>
                         <p className="font-medium text-green-800 dark:text-green-200">Virtual Card Data</p>
-                        <p className="text-sm text-green-700 dark:text-green-300">Card numbers and CVV codes are encrypted</p>
+                        <p className="text-sm text-green-700 dark:text-green-300">Virtual cards are coming soon and are not issued today; no card number is stored for your account</p>
                       </div>
                     </div>
                     <Badge variant="outline" className="text-green-700 border-green-300 dark:text-green-300 dark:border-green-500/40">

@@ -260,6 +260,6 @@ describe("raw error text", () => {
     expect(fn("process-webhook-retries/index.ts")).toContain("Something went wrong while retrying webhooks");
     expect(fn("revoke-api-key/index.ts")).toContain("The API key could not be revoked");
     expect(fn("btc-trade/index.ts")).toContain("The trade could not be completed");
-    expect(fn("data-backup/index.ts")).toContain("Backup of ${tableName} failed");
+    // data-backup now refuses not_configured (anti-fake L) — no backup error text left.
   });
 });

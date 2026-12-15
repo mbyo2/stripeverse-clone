@@ -82,7 +82,9 @@ const PaymentServices = () => {
                       <CardTitle>Mobile Money Integration</CardTitle>
                     </div>
                     <CardDescription>
-                      Accept payments from all major mobile money providers in Zambia.
+                      Not live yet: direct MTN, Airtel and Zamtel connections are not
+                      connected today. Zambian merchants can connect their own mobile-money gateway
+                      account for mobile-money collections from their business settings.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -97,13 +99,7 @@ const PaymentServices = () => {
                           <li>Detailed transaction reporting</li>
                         </ul>
                         
-                        <div className="mt-4">
-                          <Link to="/checkout?method=mobile">
-                            <Button className="mt-2">
-                              Try Mobile Money <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
-                          </Link>
-                        </div>
+
                       </div>
                       
                       <div className="bg-secondary/20 rounded-lg p-4">
@@ -168,13 +164,7 @@ const PaymentServices = () => {
                           <li>Recurring billing options</li>
                         </ul>
                         
-                        <div className="mt-4">
-                          <Link to="/checkout?method=card">
-                            <Button className="mt-2">
-                              Try Card Payment <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
-                          </Link>
-                        </div>
+
                       </div>
                       
                       <div className="bg-secondary/20 rounded-lg p-4">
@@ -216,7 +206,9 @@ const PaymentServices = () => {
                       <CardTitle>USSD Payments</CardTitle>
                     </div>
                     <CardDescription>
-                      Enable payments via USSD codes for customers without smartphones.
+                      Not live yet: USSD payments are not connected. No USSD code has
+                      been issued for BMaGlass Pay — do not dial any code claiming to
+                      be ours.
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
@@ -231,34 +223,17 @@ const PaymentServices = () => {
                           <li>Real-time payment confirmations</li>
                         </ul>
                         
-                        <div className="mt-4">
-                          <Link to="/ussd-access">
-                            <Button className="mt-2">
-                              Try USSD Payment <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
-                          </Link>
-                        </div>
+
                       </div>
                       
                       <div className="bg-secondary/20 rounded-lg p-4">
                         <h3 className="text-lg font-medium mb-2">How It Works</h3>
                         <ol className="list-decimal pl-5 space-y-2 text-muted-foreground">
-                          <li>Customer receives a unique USSD code</li>
+                          <li>Planned: customer receives a unique USSD code</li>
                           <li>They dial the code on their phone</li>
                           <li>They follow the prompts to complete payment</li>
-                          <li>Payment is confirmed in real-time</li>
+                          <li>Planned: payment is confirmed in real-time</li>
                         </ol>
-                        
-                        <div className="mt-4 p-3 bg-primary/10 rounded">
-                          <p className="text-sm font-medium">
-                            Example USSD codes:
-                          </p>
-                          <div className="mt-2 space-y-1 font-mono text-sm">
-                            <p>MTN: *305#</p>
-                            <p>Airtel: *778#</p>
-                            <p>Zamtel: *422#</p>
-                          </div>
-                        </div>
                       </div>
                     </div>
                   </CardContent>

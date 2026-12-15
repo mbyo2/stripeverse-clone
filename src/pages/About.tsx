@@ -9,16 +9,16 @@ import { Shield, Users, Lightbulb, Eye, MapPin, Award, Building2 } from "lucide-
 const About = () => {
   const values = [
     { icon: Shield, title: "Security", description: "Encryption and tokenisation protect every transaction and customer data point." },
-    { icon: Users, title: "Accessibility", description: "Solutions designed for everyone — from smartphone users to USSD on feature phones." },
-    { icon: Lightbulb, title: "Innovation", description: "Continuously pushing boundaries with mobile money, virtual cards, Bitcoin, and API-first architecture." },
+    { icon: Users, title: "Accessibility", description: "Solutions designed for everyone with a smartphone or computer, in Zambia and worldwide." },
+    { icon: Lightbulb, title: "Innovation", description: "Building on Bitcoin, Lightning, and an API-first architecture. Features that are not live yet are labelled as coming soon, never presented as available." },
     { icon: Eye, title: "Transparency", description: "Clear, honest communication about our policies and how we handle your data." },
   ];
 
   const stats = [
-    { value: "2023", label: "Founded in Lusaka" },
+    { value: "Lusaka", label: "Founded in Zambia" },
     { value: "ZMW · USD · GBP", label: "Currencies Supported" },
     { value: "Bitcoin + Lightning", label: "Built In" },
-    { value: "24/7", label: "Support" },
+    { value: "Email", label: "Support" },
   ];
 
   return (
@@ -28,7 +28,7 @@ const About = () => {
         <div className="text-center mb-12">
           <h1 className="text-4xl font-bold mb-4">About BMaGlass Pay</h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            A Bitcoin wallet and payments platform — making digital payments secure, accessible, and instant for everyone, everywhere.
+            A Bitcoin wallet and payments platform — making digital payments secure and accessible for everyone, everywhere.
           </p>
         </div>
 
@@ -56,7 +56,7 @@ const About = () => {
         <section className="mb-12">
           <h2 className="text-2xl font-semibold mb-4">Our Story</h2>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            Founded in 2023 by Mabvuto Banda in Lusaka, BMaGlass Pay emerged from a recognition of the challenges facing the payment ecosystem in Africa. With backgrounds in fintech and telecommunications, our founding team set out to create a platform that works for everyone — from urban merchants processing card payments to rural users transacting via USSD.
+            Founded by Mabvuto Banda in Lusaka, BMaGlass Pay emerged from a recognition of the challenges facing the payment ecosystem in Africa. BMaGlass Pay is founder-led: Mabvuto Banda builds and operates the platform, with the goal of a payments platform that works for everyone — from urban merchants to first-time Bitcoin users.
           </p>
           <p className="text-muted-foreground leading-relaxed">
             Today, we're building BMaGlass Pay into a payment platform for everyone in the world — built in Zambia, serving businesses and individuals everywhere, with a commitment to innovation, security, and customer satisfaction.
@@ -92,7 +92,7 @@ const About = () => {
           <div className="flex flex-wrap gap-3">
             {[
               { icon: Shield, label: "Encrypted & Tokenised" },
-              { icon: Award, label: "AML/KYC Compliant" },
+              { icon: Award, label: "AML/KYC procedures in place" },
             ].map((badge) => (
               <div key={badge.label} className="flex items-center gap-2 px-4 py-2 rounded-lg border bg-card">
                 <badge.icon className="h-4 w-4 text-primary" />
@@ -104,9 +104,9 @@ const About = () => {
 
         {/* Team */}
         <section className="mb-12">
-          <h2 className="text-2xl font-semibold mb-4">Our Team</h2>
+          <h2 className="text-2xl font-semibold mb-4">Who runs BMaGlass Pay</h2>
           <p className="text-muted-foreground mb-4">
-            Our team brings together expertise from fintech, banking, telecommunications, and customer service. We're a diverse group united by a passion for financial inclusion and technological innovation.
+            BMaGlass Pay is a solo-founder company: Mabvuto Banda is the founder and the team. We say so plainly rather than presenting a larger organisation than exists.
           </p>
           <p className="text-muted-foreground">
             Interested in joining? Reach out via our{' '}
