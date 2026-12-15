@@ -111,7 +111,7 @@ const PriceChart = ({ candles, mode, timeframe, symbol }: PriceChartProps) => {
         onPointerMove={handlePointer}
         onPointerDown={handlePointer}
         onPointerLeave={() => setHoverIndex(null)}
-        className="block touch-pan-y select-none"
+        className="block max-w-full touch-pan-y select-none"
       >
         {gridValues.map((value) => (
           <g key={value}>

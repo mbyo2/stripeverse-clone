@@ -4,7 +4,7 @@
 // fire with the app closed are designed in
 // docs/markets-price-alerts.md and are not claimed here.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, BellRing, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,10 @@ const AlertsPanel = ({ alerts, pricesBySymbol, defaultSymbol, onAdd, onDelete, o
   const [target, setTarget] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [permission, setPermission] = useState<NotificationState>(notificationState);
+
+  // Follow the chart selection: clicking ETH in the table must not
+  // leave the alert form silently set to BTC (swarm A QA).
+  useEffect(() => { setSymbol(defaultSymbol); }, [defaultSymbol]);
 
   const currentPrice = pricesBySymbol.get(symbol);
 
