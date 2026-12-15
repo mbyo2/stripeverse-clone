@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { getServiceRoleClient } from "../_shared/supabase-client.ts"
-import { requireSuperAdmin, requireCronSecret } from "../_shared/auth.ts"
+import { requireSuperAdmin, requireCronCaller } from "../_shared/auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,9 +14,12 @@ serve(async (req) => {
   }
 
   try {
-    // Allow either an admin JWT or a valid CRON_SECRET for scheduled runs
+    // Allow either an admin JWT or a valid cron credential (DB-held
+    // token from migration 20261289, or CRON_SECRET) for scheduled runs
     if (req.headers.get('x-cron-secret')) {
-      const cronErr = requireCronSecret(req, corsHeaders)
+      const cronErr = await requireCronCaller(
+        req, corsHeaders, 'security-maintenance', getServiceRoleClient(),
+      )
       if (cronErr) return cronErr
     } else {
       const auth = await requireSuperAdmin(req, corsHeaders)

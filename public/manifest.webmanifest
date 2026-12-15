@@ -1,0 +1,30 @@
+{
+  "background_color": "#003087",
+  "description": "Bitcoin wallet and payments for everyone, everywhere. Send, receive, sell and get paid in Bitcoin.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "180x180",
+      "src": "/apple-touch-icon.png",
+      "type": "image/png"
+    }
+  ],
+  "name": "BMaGlass Pay",
+  "scope": "/",
+  "short_name": "BMaGlass Pay",
+  "start_url": "/",
+  "theme_color": "#003087"
+}

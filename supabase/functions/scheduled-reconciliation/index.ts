@@ -1,10 +1,10 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
-import { requireCronSecret } from "../_shared/auth.ts";
+import { requireCronCaller } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
 };
 
 serve(async (req) => {
@@ -12,17 +12,21 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  const cronErr = requireCronSecret(req, corsHeaders);
-  if (cronErr) return cronErr;
-
   try {
-    console.log("[SCHEDULED-RECONCILIATION] Starting automated wallet reconciliation");
-
     const supabaseClient = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
       { auth: { persistSession: false } }
     );
+
+    // pg_cron DB-token auth (migration 20261289); CRON_SECRET still
+    // works for manual runs.
+    const cronErr = await requireCronCaller(
+      req, corsHeaders, 'scheduled-reconciliation', supabaseClient,
+    );
+    if (cronErr) return cronErr;
+
+    console.log("[SCHEDULED-RECONCILIATION] Starting automated wallet reconciliation");
 
     // Run reconciliation for all active wallets
     const { data: results, error } = await supabaseClient.rpc('reconcile_all_wallets');

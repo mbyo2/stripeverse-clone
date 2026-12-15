@@ -70,6 +70,11 @@ export const PUBLIC_PAGE_META: Record<string, PageMeta> = {
     description:
       "Guides and explainers from BMaGlass Pay on Bitcoin, wallets and getting paid. No articles are published yet.",
   },
+  "/transparency": {
+    title: "Transparency — BMaGlass Pay",
+    description:
+      "How BMaGlass Pay holds Bitcoin, what is live today and what is not, and the risks of custodial and self-custody wallets — stated plainly.",
+  },
   "/faq": {
     title: "FAQ — BMaGlass Pay Bitcoin Wallet & Payments",
     description:

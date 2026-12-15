@@ -118,7 +118,10 @@ describe("send-path wiring: no caller discards the function body", () => {
     // makes NO edge-function call at all — there is no function
     // body left for it to discard. Its surface is pinned in
     // tests/payments/mobileMoneyCopyHonesty.test.ts.
-    "../../src/components/payments/UssdPayment.tsx",
+    // UssdPayment.tsx removed: neutralised into an honest
+    // "not available yet" panel (swarm B 2026-12-15) — it listed
+    // invented telco merchant codes and no longer invokes anything.
+    // Pinned in tests/payments/swarmBAntiFakeSecurity.test.ts.
     "../../src/hooks/usePaymentProcessing.ts",
   ];
   for (const rel of fixedCallers) {

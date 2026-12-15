@@ -39,7 +39,7 @@ const Support = () => {
     },
     {
       question: "What payment methods are supported?",
-      answer: "Today you can pay with Bitcoin, or with PayPal in US dollars. Mobile Money (MTN, Airtel, Zamtel) is coming soon through direct connections to each provider — it is not live yet. Card payments and USSD are not live yet either."
+      answer: "Today you can pay with Bitcoin, or deposit with PayPal in US dollars (PayPal withdrawals are not available yet). Mobile Money (MTN, Airtel, Zamtel) is coming soon through direct connections to each provider — it is not live yet. Card payments and USSD are not live yet either."
     },
     {
       question: "How long do transactions take to process?",

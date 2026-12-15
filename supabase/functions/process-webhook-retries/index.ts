@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
-import { requireCronSecret } from "../_shared/auth.ts";
+import { requireCronCaller } from "../_shared/auth.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,13 +11,19 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
   try {
-    const cronErr = requireCronSecret(req, corsHeaders);
-    if (cronErr) return cronErr;
-
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
+
+    // pg_cron authenticates with the DB-held token (migration
+    // 20261289); CRON_SECRET still works for manual runs. The old
+    // requireCronSecret-only guard meant no scheduler could call
+    // this — failed merchant webhooks never retried.
+    const cronErr = await requireCronCaller(
+      req, corsHeaders, 'webhook-retries', supabase,
+    );
+    if (cronErr) return cronErr;
 
     // Fetch pending webhook deliveries that are due for retry
     const { data: pending, error } = await supabase

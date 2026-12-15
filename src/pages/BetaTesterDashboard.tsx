@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router";
 import { TestTube, Bug, Star, Lightbulb, AlertCircle, CheckCircle } from "lucide-react";
+import { FEATURE_REGISTRY, type FeatureKey } from "@/lib/featureVisibility";
 
 const BetaTesterDashboard = () => {
   const { user } = useAuth();
@@ -46,7 +47,7 @@ const BetaTesterDashboard = () => {
           description: feedbackForm.description,
           severity: feedbackForm.severity,
           email: user?.email,
-          app_version: '1.0.0-beta',
+          app_version: 'web',
           device_info: {
             userAgent: navigator.userAgent,
             platform: navigator.platform,
@@ -79,32 +80,20 @@ const BetaTesterDashboard = () => {
     }
   };
 
-  const betaFeatures = [
-    {
-      name: "Enhanced Analytics",
-      status: "testing",
-      description: "Advanced transaction analytics and insights",
-      link: "/transactions"
-    },
-    {
-      name: "International Transfers",
-      status: "coming_soon",
-      description: "Send money globally with competitive rates",
-      link: "/transfer"
-    },
-    {
-      name: "Business API v2",
-      status: "testing",
-      description: "Next generation business integration tools",
-      link: "/business"
-    },
-    {
-      name: "Mobile App",
-      status: "development",
-      description: "Native mobile applications for iOS and Android",
-      link: "#"
-    }
-  ];
+  // Derived from the feature registry (swarm B, 2026-12-15): this list
+  // used to hardcode invented feature statuses that drifted from
+  // reality. The
+  // registry is the single source of truth for what is unfinished:
+  // flag-driven entries are built and switched off; entries with no
+  // flag have no live backend path for regular users yet.
+  const betaFeatures = (Object.keys(FEATURE_REGISTRY) as FeatureKey[]).map(
+    (key) => ({
+      name: key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()),
+      status: FEATURE_REGISTRY[key].flag ? "coming_soon" : "development",
+      description: FEATURE_REGISTRY[key].note,
+      link: "#",
+    }),
+  );
 
   const getStatusBadge = (status: string) => {
     switch (status) {
