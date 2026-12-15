@@ -137,7 +137,9 @@ Deno.serve(async (req) => {
 
         results.push({ id: payment.id, status: 'success', transaction_id: row?.transaction_id })
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Scheduled payment failed'
+        const message = err instanceof Error
+          ? err.message
+          : (err as { message?: string })?.message || 'Scheduled payment failed'
         console.error(`Failed to process scheduled payment ${payment.id}:`, err)
 
         const failures = (payment.consecutive_failures || 0) + 1
