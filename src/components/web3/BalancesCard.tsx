@@ -1,7 +1,7 @@
 import { useAccount, useBalance, useChainId, useReadContract } from "wagmi";
 import { erc20Abi, formatUnits } from "viem";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CHAIN_LABELS, NATIVE_SYMBOLS, USDC_ADDRESSES } from "@/lib/web3/wagmiConfig";
+import { CHAIN_LABELS, NATIVE_SYMBOLS, USDC_ADDRESSES, USDC_DECIMALS } from "@/lib/web3/wagmiConfig";
 
 export const BalancesCard = () => {
   const { address, isConnected } = useAccount();
@@ -41,7 +41,7 @@ export const BalancesCard = () => {
         <div className="flex items-baseline justify-between">
           <span className="text-sm text-muted-foreground">USDC</span>
           <span className="font-mono">
-            {usdcBal !== undefined ? Number(formatUnits(usdcBal as bigint, 6)).toFixed(2) : "—"}
+            {usdcBal !== undefined ? Number(formatUnits(usdcBal as bigint, USDC_DECIMALS[chainId] ?? 6)).toFixed(2) : "—"}
           </span>
         </div>
       </CardContent>
