@@ -76,6 +76,12 @@ CREATE POLICY "Admins read float entries"
 -- Scoped grants (2026-10-30 rule): no anon, no blanket public.
 REVOKE ALL ON public.float_accounts FROM PUBLIC, anon;
 REVOKE ALL ON public.float_entries FROM PUBLIC, anon;
+-- Default privileges grant authenticated full DML incl. TRUNCATE
+-- (which bypasses RLS) on new tables; strip everything but SELECT.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON public.float_accounts FROM authenticated;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON public.float_entries FROM authenticated;
 GRANT SELECT ON public.float_accounts TO authenticated;
 GRANT SELECT ON public.float_entries TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.float_accounts TO service_role;
