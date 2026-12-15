@@ -109,6 +109,8 @@ export function billAggregatorGate(opts: {
   floatConfigured: boolean;
   floatBalanceMinor: number;
   action: BillAggregatorAction;
+  /** For pay: float must cover this amount, not merely be > 0. */
+  amountMinor?: number;
 }): BillAggregatorGate {
   if (!opts.credentialsConfigured) {
     return { state: "not_configured", message: BILL_AGGREGATOR_NOT_LIVE_MESSAGE };
@@ -122,6 +124,18 @@ export function billAggregatorGate(opts: {
         state: "float_unavailable",
         message:
           "Bill payments are temporarily unavailable — aggregator float has not been funded. No money has moved.",
+      };
+    }
+    if (
+      opts.action === "pay" &&
+      opts.amountMinor != null &&
+      opts.amountMinor > 0 &&
+      opts.floatBalanceMinor < opts.amountMinor
+    ) {
+      return {
+        state: "float_unavailable",
+        message:
+          "Bill payments are temporarily unavailable — aggregator float is too low for this amount. No money has moved.",
       };
     }
   }
@@ -153,4 +167,231 @@ export function mapLencoProduct(raw: Record<string, unknown>): BillProduct {
     commissionPercentage:
       raw.commissionPercentage == null ? null : Number(raw.commissionPercentage),
   };
+}
+
+// ---------------------------------------------------------------------
+// Provider registry (swarm C, 15 Dec 2026): plug-in readiness for the
+// three aggregator candidates from the aggregator REPORT —
+// Flutterwave (self-serve, BoZ-licensed, Bills API), Sampay
+// (SamAfrica Online, Zambian, API by request) and Cellulant Tingg
+// (Lusaka office, B2B bills) — plus incumbent Lenco and the generic
+// stub. The registry names ONLY the secret/flag slots, float rail
+// and onboarding route. It contains no credentials, no endpoints
+// and no catalogue claims: a provider's real client, base URL and
+// vendor list land in its enablement change, after a CEO contract
+// + sandbox proof. Until then every non-Lenco provider resolves to
+// the unconfigured stub, so setting a secret or flag alone can
+// never enable bill pay. Runbook: docs/bill-aggregator-runbook.md.
+// ---------------------------------------------------------------------
+
+export type BillProviderId =
+  | "lenco"
+  | "flutterwave"
+  | "sampay"
+  | "cellulant"
+  | "aggregator";
+
+export interface BillProviderDescriptor {
+  id: BillProviderId;
+  label: string;
+  /** Supabase edge-function secret holding the API credential. */
+  secretName: string;
+  /** Secret that must read exactly "true" to enable pay/refund. */
+  enableFlagName: string;
+  /** Optional environment selector secret (sandbox|production). */
+  environmentSecretName: string | null;
+  floatRail: string;
+  /** True only where a real client exists in this repo today. */
+  clientImplemented: boolean;
+  onboarding: string;
+}
+
+export const BILL_PROVIDER_REGISTRY: BillProviderDescriptor[] = [
+  {
+    id: "lenco",
+    label: "Lenco Bill Payments",
+    secretName: "LENCO_BILLPAY_SECRET_KEY",
+    enableFlagName: "LENCO_BILLPAY_ENABLED",
+    environmentSecretName: "LENCO_BILLPAY_ENVIRONMENT",
+    floatRail: "lenco_zmw",
+    clientImplemented: true,
+    onboarding:
+      "Incumbent gateway; Zambia bill-pay permission refused (errorCode 13, 2026-12-15) — CEO asks Lenco for permission, vendor list, commission and debit-account float terms.",
+  },
+  {
+    id: "flutterwave",
+    label: "Flutterwave Bills",
+    secretName: "FLUTTERWAVE_BILL_SECRET_KEY",
+    enableFlagName: "FLUTTERWAVE_BILL_ENABLED",
+    environmentSecretName: "FLUTTERWAVE_BILL_ENVIRONMENT",
+    floatRail: "bill_aggregator_zmw",
+    clientImplemented: false,
+    onboarding:
+      "Self-serve business account (CEO KYB); verify the current Zambian biller catalogue in sandbox before promising any biller; wallet-balance float funded by CEO.",
+  },
+  {
+    id: "sampay",
+    label: "Sampay (SamAfrica Online)",
+    secretName: "SAMPAY_BILL_API_KEY",
+    enableFlagName: "SAMPAY_BILL_ENABLED",
+    environmentSecretName: "SAMPAY_BILL_ENVIRONMENT",
+    floatRail: "bill_aggregator_zmw",
+    clientImplemented: false,
+    onboarding:
+      "Zambian aggregator; developer API access by request to the provider (CEO contract/KYB); confirm BoZ designation, catalogue, commission and float terms in writing.",
+  },
+  {
+    id: "cellulant",
+    label: "Cellulant Tingg",
+    secretName: "CELLULANT_BILL_API_KEY",
+    enableFlagName: "CELLULANT_BILL_ENABLED",
+    environmentSecretName: "CELLULANT_BILL_ENVIRONMENT",
+    floatRail: "bill_aggregator_zmw",
+    clientImplemented: false,
+    onboarding:
+      "B2B onboarding via Cellulant commercial team (CEO contract/KYB; expect a longer onboarding); confirm utility/water coverage, fees and float terms in writing.",
+  },
+  {
+    id: "aggregator",
+    label: "Generic aggregator (undecided)",
+    secretName: "BILL_AGGREGATOR_API_KEY",
+    enableFlagName: "BILL_AGGREGATOR_ENABLED",
+    environmentSecretName: "BILL_AGGREGATOR_ENVIRONMENT",
+    floatRail: "bill_aggregator_zmw",
+    clientImplemented: false,
+    onboarding:
+      "Placeholder slot for a future CEO-contracted aggregator not yet named in the registry.",
+  },
+];
+
+/** Resolve a provider name; unknown names resolve to null and must refuse. */
+export function resolveBillProvider(
+  name: string | null | undefined,
+): BillProviderDescriptor | null {
+  const id = String(name ?? "").trim().toLowerCase();
+  return BILL_PROVIDER_REGISTRY.find((p) => p.id === id) ?? null;
+}
+
+export function isKnownBillProvider(name: string | null | undefined): boolean {
+  return resolveBillProvider(name) !== null;
+}
+
+const BILL_CATEGORIES = new Set([
+  "airtime",
+  "mobile-data",
+  "cable-tv",
+  "electricity",
+  "water",
+  "isp",
+  "school-fees",
+  "other",
+]);
+
+/** Normalise a provider's category spelling; unknown stays "other". */
+export function normaliseBillCategory(raw: unknown): string {
+  const c = String(raw ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  const aliases: Record<string, string> = {
+    data: "mobile-data",
+    "mobile-data": "mobile-data",
+    cable: "cable-tv",
+    tv: "cable-tv",
+    dstv: "cable-tv",
+    power: "electricity",
+    prepaid: "electricity",
+    zesco: "electricity",
+    internet: "isp",
+    broadband: "isp",
+    tuition: "school-fees",
+    education: "school-fees",
+    school: "school-fees",
+  };
+  const mapped = aliases[c] ?? c;
+  return BILL_CATEGORIES.has(mapped) ? mapped : "other";
+}
+
+function toMinorOrNull(v: unknown): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+}
+
+/**
+ * Normalise a catalogue row from any aggregator into the adapter
+ * shape. Field aliases cover the common spellings; absent amounts
+ * and commission stay null — never invented. The enablement change
+ * for a provider pins its exact shape with a sandbox fixture test.
+ */
+export function normaliseBillProduct(
+  provider: string,
+  raw: Record<string, unknown>,
+): BillProduct {
+  const amount = (raw.amount ?? {}) as Record<string, unknown>;
+  const fixed = toMinorOrNull(
+    amount.fixed ?? raw.fixedAmount ?? raw.fixed_amount ?? raw.amountFixed,
+  );
+  return {
+    productId: String(raw.id ?? raw.productId ?? raw.product_id ?? raw.code ?? ""),
+    provider,
+    category: normaliseBillCategory(raw.category ?? raw.type ?? raw.service),
+    vendor: String(raw.vendor ?? raw.biller ?? raw.name ?? raw.providerName ?? ""),
+    customerIdLabel: String(
+      raw.customerIdLabel ?? raw.customer_id_label ?? raw.accountLabel ?? "Account number",
+    ),
+    amountType: fixed != null || amount.type === "fixed" ? "fixed" : "range",
+    fixedAmountMinor: fixed,
+    minAmountMinor: toMinorOrNull(
+      amount.minimum ?? amount.min ?? raw.minAmount ?? raw.min_amount,
+    ),
+    maxAmountMinor: toMinorOrNull(
+      amount.maximum ?? amount.max ?? raw.maxAmount ?? raw.max_amount,
+    ),
+    commissionPercentage:
+      raw.commissionPercentage == null && raw.commission_percentage == null
+        ? null
+        : Number(raw.commissionPercentage ?? raw.commission_percentage),
+  };
+}
+
+/** Map a provider status spelling; anything unrecognised is pending, never success. */
+export function mapAggregatorStatus(
+  raw: unknown,
+): "pending" | "successful" | "failed" {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if (["successful", "success", "completed", "complete", "paid", "delivered"].includes(s)) {
+    return "successful";
+  }
+  if (["failed", "failure", "error", "rejected", "cancelled", "canceled", "refunded", "reversed"].includes(s)) {
+    return "failed";
+  }
+  return "pending";
+}
+
+/** Validate a pay request before any provider call or wallet debit. */
+export function validateBillPayRequest(
+  req: Partial<BillPayRequest>,
+): { ok: true } | { ok: false; message: string } {
+  if (!req.productId || !String(req.productId).trim()) {
+    return { ok: false, message: "A biller product is required." };
+  }
+  if (!req.customerId || String(req.customerId).trim().length < 4) {
+    return { ok: false, message: "A valid account/meter/phone number is required." };
+  }
+  if (
+    req.amountMinor == null ||
+    !Number.isInteger(req.amountMinor) ||
+    req.amountMinor <= 0
+  ) {
+    return { ok: false, message: "A positive whole amount is required." };
+  }
+  if (!req.reference || !/^[A-Za-z0-9][A-Za-z0-9._-]{7,127}$/.test(req.reference)) {
+    return { ok: false, message: "A valid idempotency reference is required." };
+  }
+  return { ok: true };
+}
+
+/** Our idempotency reference for a bill payment: bill-<provider>-<unique>. */
+export function buildBillReference(provider: string, unique: string): string {
+  const p = String(provider).trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+  const u = String(unique).trim().replace(/[^A-Za-z0-9._-]/g, "");
+  return `bill-${p || "aggregator"}-${u}`;
 }

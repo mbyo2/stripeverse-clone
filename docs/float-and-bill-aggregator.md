@@ -48,15 +48,19 @@ status, refund):
 - **lenco** provider: real Lenco Bills API client behind the
   existing permission gate (errorCode 13 until Lenco grants Zambia
   bill-pay). Catalogue/verify are read-only probes.
-- **aggregator** provider: stub that refuses `not_configured`.
-  Replaced by a real client only after a CEO contract + credentials
-  + sandbox proof (research: BILL-AGGREGATOR.md in the beat-binance
-  workspace folder).
+- **flutterwave / sampay / cellulant / aggregator** providers:
+  registry slots (`BILL_PROVIDER_REGISTRY`) that still resolve to
+  the stub refusing `not_configured`; unknown provider names refuse
+  too. A real client replaces a slot only after a CEO contract +
+  credentials + sandbox proof. Plug-in recipe, secret/flag slots
+  and his-only inputs: `docs/bill-aggregator-runbook.md`.
 
 `pay`/`refund` require **all three**: credentials secret
-(`LENCO_BILLPAY_SECRET_KEY` or `BILL_AGGREGATOR_API_KEY`), enable
-flag (`LENCO_BILLPAY_ENABLED` / `BILL_AGGREGATOR_ENABLED`), and
-funded float (`float_check` configured, balance > 0). Even then,
+(`LENCO_BILLPAY_SECRET_KEY`, `FLUTTERWAVE_BILL_SECRET_KEY`,
+`SAMPAY_BILL_API_KEY`, `CELLULANT_BILL_API_KEY` or
+`BILL_AGGREGATOR_API_KEY`), enable flag (the matching `*_ENABLED`
+slot), and funded float (`float_check` configured, balance > 0
+and covering the bill amount). Even then,
 `pay` refuses until the wallet debit/refund orchestration ships
 sandbox-proven in the enablement change — flipping flags alone can
 never take a user's money.

@@ -7,10 +7,13 @@
 //                 read-only probes; pay/refund stay refused until
 //                 LENCO_BILLPAY_ENABLED=true + funded lenco_zmw
 //                 float + sandbox E2E proof.
-//   * aggregator— generic stub (Kazang/Sampay/Ontech-class). Refuses
-//                 not_configured: no contract, no credentials, no
-//                 fake success. A real client replaces the stub
-//                 only after a CEO contract (BILL-AGGREGATOR.md).
+//   * flutterwave / sampay / cellulant / aggregator — registry
+//                 slots (see _shared/bill-aggregator.ts) that still
+//                 resolve to the unconfigured stub: no contract,
+//                 no credentials, no fake success. A real client
+//                 replaces the stub only after a CEO contract +
+//                 sandbox proof (docs/bill-aggregator-runbook.md).
+//                 Unknown provider names refuse not_configured.
 //
 // Enablement (all required for pay/refund): credentials secret +
 // enable flag + float_check(rail) configured with balance > 0.
@@ -18,7 +21,12 @@
 // flow ships in the same change that first enables pay, sandbox-
 // proven (docs/float-and-bill-aggregator.md).
 //
-// Secrets (names only): BILL_AGGREGATOR_PROVIDER (lenco|aggregator),
+// Secrets (names only): BILL_AGGREGATOR_PROVIDER
+// (lenco|flutterwave|sampay|cellulant|aggregator), then the chosen
+// provider's registry secret/flag slots, e.g.
+// FLUTTERWAVE_BILL_SECRET_KEY / FLUTTERWAVE_BILL_ENABLED,
+// SAMPAY_BILL_API_KEY / SAMPAY_BILL_ENABLED,
+// CELLULANT_BILL_API_KEY / CELLULANT_BILL_ENABLED,
 // LENCO_BILLPAY_SECRET_KEY / _ENVIRONMENT / _ACCOUNT_ID / _ENABLED,
 // BILL_AGGREGATOR_API_KEY, BILL_AGGREGATOR_ENABLED.
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
@@ -36,6 +44,8 @@ import {
   billProviderFloatRail,
   createUnconfiguredProvider,
   mapLencoProduct,
+  resolveBillProvider,
+  validateBillPayRequest,
   type BillAggregatorAction,
   type BillAggregatorProvider,
 } from "../_shared/bill-aggregator.ts";
@@ -138,14 +148,22 @@ serve(async (req) => {
     return json({ error: "Unknown action" }, 400);
   }
 
-  const providerName = (Deno.env.get("BILL_AGGREGATOR_PROVIDER") ?? "lenco").toLowerCase();
+  const descriptor = resolveBillProvider(
+    Deno.env.get("BILL_AGGREGATOR_PROVIDER") ?? "lenco",
+  );
+  if (!descriptor) {
+    return json(
+      {
+        error: "Bill payments are not live yet. No biller integration is connected, so no money will be taken.",
+        code: "bill_payments_not_configured",
+      },
+      503,
+    );
+  }
+  const providerName = descriptor.id;
   const isLenco = providerName === "lenco";
-  const secret = isLenco
-    ? Deno.env.get("LENCO_BILLPAY_SECRET_KEY") ?? ""
-    : Deno.env.get("BILL_AGGREGATOR_API_KEY") ?? "";
-  const enabledFlag = isLenco
-    ? Deno.env.get("LENCO_BILLPAY_ENABLED") === "true"
-    : Deno.env.get("BILL_AGGREGATOR_ENABLED") === "true";
+  const secret = Deno.env.get(descriptor.secretName) ?? "";
+  const enabledFlag = Deno.env.get(descriptor.enableFlagName) === "true";
 
   // Float gate reads the real recorded float (migration 20261288).
   // A missing table/RPC (pre-migration) reads as unconfigured.
@@ -170,13 +188,17 @@ serve(async (req) => {
     floatConfigured,
     floatBalanceMinor,
     action,
+    amountMinor:
+      action === "pay" && Number.isInteger(body?.amountMinor)
+        ? Number(body.amountMinor)
+        : undefined,
   });
   if (gate.state !== "ready") {
     return json({ error: gate.message, code: `bill_payments_${gate.state}` }, 503);
   }
 
   const provider: BillAggregatorProvider = isLenco
-    ? lencoProvider(secret, Deno.env.get("LENCO_BILLPAY_ENVIRONMENT") ?? "sandbox")
+    ? lencoProvider(secret, Deno.env.get(descriptor.environmentSecretName ?? "LENCO_BILLPAY_ENVIRONMENT") ?? "sandbox")
     : createUnconfiguredProvider(providerName);
 
   try {
@@ -192,6 +214,13 @@ serve(async (req) => {
         return json({ customer: await provider.verifyCustomer(productId, customerId) });
       }
       case "pay": {
+        const valid = validateBillPayRequest({
+          productId: typeof body?.productId === "string" ? body.productId : "",
+          customerId: typeof body?.customerId === "string" ? body.customerId : "",
+          amountMinor: Number(body?.amountMinor),
+          reference: typeof body?.reference === "string" ? body.reference : "",
+        });
+        if (!valid.ok) return json({ error: valid.message }, 400);
         // Gate passed (credentials + flag + float). The wallet
         // debit/refund orchestration is deliberately NOT here yet:
         // it ships sandbox-proven in the enablement change, so no
