@@ -292,3 +292,6 @@ verify_jwt = true
 
 [functions.bill-pay]
 verify_jwt = true
+
+[functions.bill-aggregator]
+verify_jwt = true
