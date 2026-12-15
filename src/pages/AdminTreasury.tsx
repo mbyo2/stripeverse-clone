@@ -20,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
+import UsdtPoolPanel from "@/components/admin/UsdtPoolPanel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonStatCardsRow, SkeletonTableRows } from "@/components/ui/skeletons";
 import {
@@ -306,6 +307,8 @@ const AdminTreasury = () => {
             <RefreshCw className="h-4 w-4 mr-2" /> Refresh
           </Button>
         </div>
+
+        <UsdtPoolPanel />
 
         {/* Period switcher */}
         <div className="flex flex-col gap-3 mb-8">
