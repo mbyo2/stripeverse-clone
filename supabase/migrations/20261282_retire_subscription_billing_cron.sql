@@ -1,4 +1,4 @@
--- 20261280: retire the daily-subscription-billing cron
+-- 20261282: retire the daily-subscription-billing cron
 -- (defect wave J, 2026-12-15; backend audit D-03).
 --
 -- Subscriptions were removed entirely (CEO decision 2026-10-26),

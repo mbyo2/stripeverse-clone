@@ -93,7 +93,7 @@ describe("wave J: subscription remnants retired", () => {
 
   it("cron unschedule migration names the live job", () => {
     const mig = read(
-      "../../supabase/migrations/20261280_retire_subscription_billing_cron.sql",
+      "../../supabase/migrations/20261282_retire_subscription_billing_cron.sql",
     );
     expect(mig).toContain("cron.unschedule('daily-subscription-billing')");
   });
@@ -150,7 +150,7 @@ describe("wave J: private buckets use signed URLs", () => {
 describe("wave J: grants migration is scoped and verifiable", () => {
   it("revokes anon/authenticated excess and keeps card SELECT", () => {
     const mig = read(
-      "../../supabase/migrations/20261281_security_tables_grant_hardening.sql",
+      "../../supabase/migrations/20261283_security_tables_grant_hardening.sql",
     );
     for (const table of [
       "security_policy",

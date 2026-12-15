@@ -1,4 +1,4 @@
--- 20261281 — Custodial USDT/USD balance (CEO decision 2026-12-15,
+-- 20261284 — Custodial USDT/USD balance (CEO decision 2026-12-15,
 -- workstream K; supersedes the Oct-2026 "stablecoins ditched" rule for
 -- the custodial dollar balance — see docs/CUSTODIAL-USDT.md).
 --

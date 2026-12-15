@@ -1,5 +1,5 @@
 // usdt-withdraw: user-facing custodial USDT withdrawals.
-// Reserve-first + queued (see migration 20261281): the balance is
+// Reserve-first + queued (see migration 20261284): the balance is
 // reserved at request time, an admin approves, the CEO hot-wallet
 // signer broadcasts, settlement posts on confirmation. When the
 // observed pool cannot cover a withdrawal it queues as queued_pool —

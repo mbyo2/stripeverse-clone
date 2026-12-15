@@ -1,4 +1,4 @@
--- 20261281: scoped grants on the four security tables
+-- 20261283: scoped grants on the four security tables
 -- (defect wave J, 2026-12-15; backend audit D-04).
 --
 -- Live introspection (2026-12-15) found security_policy,
