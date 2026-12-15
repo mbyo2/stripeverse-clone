@@ -37,16 +37,16 @@ const Rewards = () => {
                     <p className="text-sm text-muted-foreground">Get 1 point for every K10 spent. Bonus points for Food & Transportation!</p>
                   </div>
                   <div className="p-4 bg-green-50 dark:bg-green-500/10 rounded-lg">
-                    <h3 className="font-semibold text-green-900 dark:text-green-200 mb-2">Tier Benefits</h3>
-                    <p className="text-sm text-green-700 dark:text-green-300">Advance through Bronze, Silver, Gold, and Platinum tiers for exclusive perks.</p>
+                    <h3 className="font-semibold text-green-900 dark:text-green-200 mb-2">Points Levels</h3>
+                    <p className="text-sm text-green-700 dark:text-green-300">Your points total places you at Bronze, Silver, Gold, or Platinum level. Levels record your activity only — they do not unlock perks and do not change your fees.</p>
                   </div>
                   <div className="p-4 bg-accent rounded-2xl">
                     <h3 className="font-semibold text-foreground mb-2">Redeem Rewards</h3>
                     <p className="text-sm text-muted-foreground">Redemption isn't available yet. Your points balance is tracked above, and redemption options will be announced here when they launch — points can't be spent today.</p>
                   </div>
                   <div className="p-4 bg-amber-50 dark:bg-amber-500/10 rounded-lg">
-                    <h3 className="font-semibold text-amber-900 dark:text-amber-200 mb-2">Stay Active</h3>
-                    <p className="text-sm text-amber-700 dark:text-amber-300">Keep earning to maintain your tier status and unlock new benefits.</p>
+                    <h3 className="font-semibold text-amber-900 dark:text-amber-200 mb-2">Keep Earning</h3>
+                    <p className="text-sm text-amber-700 dark:text-amber-300">Points keep accumulating as you transact. There are no subscription tiers on BMaGlass Pay and no benefits to unlock — you only pay a percentage fee when you transact.</p>
                   </div>
                 </div>
               </CardContent>

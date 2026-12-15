@@ -2,52 +2,50 @@
 import React from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Link } from "react-router";
 
+// Honest empty state (defect wave J, 2026-12-15): this page used to
+// list hardcoded placeholder posts with coming-soon badges — titles and
+// excerpts for articles that do not exist. No articles are published
+// yet, so the page says exactly that and points at the real help
+// content instead. When real posts are written, list them here with
+// their real dates and authors.
 const Blog = () => {
-  const blogPosts = [
-    { id: 1, title: "The Future of Mobile Money in Zambia", excerpt: "As mobile money continues to grow in Zambia, what trends and innovations can we expect to see in the coming years?", category: "Industry Trends" },
-    { id: 2, title: "How Businesses Can Optimize Payment Processing", excerpt: "Learn key strategies to reduce payment processing costs and improve customer checkout experiences for your business.", category: "Business Tips" },
-    { id: 3, title: "Understanding PCI DSS Compliance for Small Businesses", excerpt: "A simplified guide to PCI DSS compliance requirements and how small businesses can meet these standards.", category: "Compliance" },
-    { id: 4, title: "The Rise of USSD Payments in Rural Communities", excerpt: "How USSD technology is bringing digital payments to areas with limited smartphone access and internet connectivity.", category: "Financial Inclusion" },
-    { id: 5, title: "Securing Your Digital Wallet: Best Practices", excerpt: "Essential security tips to protect your digital wallet from fraud and unauthorized access.", category: "Security" },
-    { id: 6, title: "Cross-Border Payments: Challenges and Solutions", excerpt: "A look at the current state of cross-border payments in Africa and innovative solutions on the horizon.", category: "Industry Trends" },
-  ];
-
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <Header />
       <main className="flex-1 pt-6 pb-16 px-4 max-w-6xl mx-auto w-full">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">Guides & Resources</h1>
+          <h1 className="text-3xl font-bold mb-2">Blog</h1>
           <p className="text-muted-foreground">
-            Product guides we are preparing on payments, fintech, and financial inclusion. These topics
-            aren't published articles yet — the full guides will appear here as they are written.
+            Guides and explainers from BMaGlass Pay on Bitcoin, wallets, and
+            getting paid.
           </p>
         </div>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {blogPosts.map((post) => (
-            <Card key={post.id} className="flex flex-col h-full">
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between mb-2">
-                  <Badge variant="outline">{post.category}</Badge>
-                  <Badge variant="secondary" className="text-xs">Coming soon</Badge>
-                </div>
-                <CardTitle className="text-xl">
-                  {post.title}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="py-2 flex-grow">
-                <p className="text-muted-foreground">{post.excerpt}</p>
-              </CardContent>
-              <CardFooter className="pt-4 border-t">
-                <span className="text-xs text-muted-foreground">BMaGlass Pay product guide — in preparation</span>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">No articles published yet</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground">
+              We have not published any blog articles yet, so there is nothing
+              to read here today. Articles will appear on this page as they
+              are written — in the meantime, our Help Centre and FAQ cover
+              how BMaGlass Pay works.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild>
+                <Link to="/help">Visit the Help Centre</Link>
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/faq">Read the FAQ</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </main>
       <Footer />
     </div>

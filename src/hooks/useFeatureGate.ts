@@ -15,7 +15,7 @@ export const useFeatureGate = () => {
     if (!hasFeatureAccess(feature)) {
       toast({
         title: "Feature Not Available",
-        description: `This feature requires a higher subscription tier.`,
+        description: `This feature is not available on your account. BMaGlass Pay has no subscription tiers to upgrade to.`,
         variant: "destructive",
       });
       return false;

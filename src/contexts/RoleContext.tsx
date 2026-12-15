@@ -32,7 +32,6 @@ export type Feature =
 
 interface RoleContextProps {
   roles: Role[];
-  subscriptionTier: string;
   isLoading: boolean;
   hasAccess: (feature: Feature) => boolean;
   hasRole: (role: Role) => boolean;
@@ -41,7 +40,6 @@ interface RoleContextProps {
 
 const RoleContext = createContext<RoleContextProps>({
   roles: [],
-  subscriptionTier: "free",
   isLoading: true,
   hasAccess: () => false,
   hasRole: () => false,
@@ -57,77 +55,38 @@ interface RoleProviderProps {
 export const RoleProvider = ({ children }: RoleProviderProps) => {
   const { user, isLoading: authLoading, isAuthReady } = useAuth();
   const [roles, setRoles] = useState<Role[]>([]);
-  const [subscriptionTier, setSubscriptionTier] = useState<string>("free");
   const [isLoading, setIsLoading] = useState(true);
 
-  const checkRoleAccess = useCallback(
+  // Feature access is role-only. Subscriptions were removed
+  // (2026-10-26) and the entitlement-check call with them (defect
+  // wave J, 2026-12-15): there are no tiers to check, so nothing
+  // here may gate a feature behind a plan that cannot be bought.
+  // Analytics reads the signed-in user's own transactions, so
+  // every account gets it; business tools stay with the
+  // business/admin roles; virtual cards are admin-only until
+  // they open to regular users (featureVisibility registry).
+  const hasAccess = useCallback(
     (feature: Feature): boolean => {
-      // super_admin is additive over admin (foundation design): it
-      // holds every feature access an admin holds, never less.
+      if (isLoading || roles.length === 0) return false;
       if (roles.includes("admin") || roles.includes("super_admin")) return true;
-
-      const featureRoles: { [key in Feature]?: Role[] } = {
-        feedback_dashboard: ["admin"],
-        analytics: ["business", "admin"],
-        business_tools: ["business", "admin"],
-      };
-
-      const allowedRoles = featureRoles[feature] || [];
-      return roles.some((role) => allowedRoles.includes(role));
-    },
-    [roles]
-  );
-
-  // Enhanced hasAccess function that considers subscription tier
-  const hasAccess = useCallback(async (feature: Feature): Promise<boolean> => {
-    if (isLoading) return false;
-    
-    // Check role-based access first
-    const roleAccess = checkRoleAccess(feature);
-    if (roleAccess) return true;
-    
-    // Check subscription-based access using the database function
-    if (user?.id) {
-      try {
-        const { data, error } = await supabase.rpc('user_has_feature_access', {
-          p_user_id: user.id,
-          p_feature_id: feature
-        });
-        
-        if (error) {
-          console.error('Error checking feature access:', error);
+      switch (feature) {
+        case "dashboard_access":
+        case "feedback_submission":
+        case "transfers":
+        case "analytics":
+        case "airtime_purchase":
+          return true;
+        case "business_tools":
+          return roles.includes("business");
+        case "virtual_cards":
+        case "feedback_dashboard":
           return false;
-        }
-        
-        return data;
-      } catch (error) {
-        console.error('Error checking feature access:', error);
-        return false;
+        default:
+          return false;
       }
-    }
-    
-    return false;
-  }, [isLoading, checkRoleAccess, user?.id]);
-
-  // Synchronous version for immediate checks
-  const hasAccessSync = useCallback((feature: Feature): boolean => {
-    if (isLoading) return false;
-    
-    // Check role-based access first
-    const roleAccess = checkRoleAccess(feature);
-    if (roleAccess) return true;
-    
-    // Check subscription-based access with local tier data
-    const tierFeatures: Record<string, Feature[]> = {
-      free: ['dashboard_access', 'feedback_submission', 'transfers', 'airtime_purchase'],
-      basic: ['dashboard_access', 'feedback_submission', 'virtual_cards', 'transfers', 'airtime_purchase'],
-      premium: ['dashboard_access', 'feedback_submission', 'virtual_cards', 'transfers', 'analytics', 'airtime_purchase'],
-      enterprise: ['dashboard_access', 'feedback_submission', 'virtual_cards', 'transfers', 'analytics', 'business_tools', 'airtime_purchase']
-    };
-    
-    const currentTierFeatures = tierFeatures[subscriptionTier] || tierFeatures.free;
-    return currentTierFeatures.includes(feature);
-  }, [isLoading, checkRoleAccess, subscriptionTier]);
+    },
+    [isLoading, roles]
+  );
 
   // Check if user has a specific role
   const hasRole = useCallback((role: Role): boolean => {
@@ -138,7 +97,7 @@ export const RoleProvider = ({ children }: RoleProviderProps) => {
     setIsLoading(true);
     if (user) {
       try {
-        let { data: user_roles, error } = await supabase
+        const { data: user_roles, error } = await supabase
           .from("user_roles")
           .select("role")
           .eq("user_id", user.id);
@@ -177,30 +136,10 @@ export const RoleProvider = ({ children }: RoleProviderProps) => {
     void getRoles();
   }, [getRoles, isAuthReady]);
 
-  // Enhanced subscription tier checking
-  useEffect(() => {
-    const checkSubscription = async () => {
-      if (user?.id) {
-        try {
-          const { data, error } = await supabase.functions.invoke('check-subscription');
-          if (data && !error) {
-            setSubscriptionTier(data.subscription_tier || 'free');
-          }
-        } catch (error) {
-          console.error('Error checking subscription:', error);
-          setSubscriptionTier('free');
-        }
-      }
-    };
-
-    checkSubscription();
-  }, [user?.id]);
-
   const value: RoleContextProps = {
     roles,
-    subscriptionTier,
     isLoading: authLoading || isLoading,
-    hasAccess: hasAccessSync, // Use sync version for immediate UI updates
+    hasAccess,
     hasRole,
     refreshRoles,
   };

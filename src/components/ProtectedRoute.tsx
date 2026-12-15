@@ -95,12 +95,12 @@ const ProtectedRoute = ({ children, requiredFeature, requiredRoles }: ProtectedR
         <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 pt-6 pb-16 flex flex-col items-center justify-center text-center">
           <h1 className="text-3xl font-bold mb-4">Access Restricted</h1>
           <p className="text-muted-foreground mb-8 max-w-md">
-            This feature isn't included on your account.
+            This area is for business and admin accounts. There is no plan to buy
+            that unlocks it — BMaGlass Pay has no subscriptions, only percentage
+            fees when you transact. If you run a business, you can apply for a
+            business role from your account settings.
           </p>
           <div className="flex gap-4">
-            <Link to="/pricing" className="inline-flex items-center bg-gold text-gold-foreground font-semibold px-6 py-2.5 rounded-full hover:bg-gold-hover transition-colors">
-              View Pricing
-            </Link>
             <Link to="/dashboard" className="inline-flex items-center bg-secondary text-secondary-foreground font-semibold px-6 py-2.5 rounded-full hover:bg-accent transition-colors">
               Back to Dashboard
             </Link>

@@ -295,7 +295,7 @@ const AnimatedRoutes = () => {
         <Route path="/transaction-list" element={<ProtectedPage><TransactionList /></ProtectedPage>} />
         <Route path="/transaction-search" element={<ProtectedPage><TransactionSearch /></ProtectedPage>} />
         <Route path="/billing" element={<ProtectedPage><Billing /></ProtectedPage>} />
-        <Route path="/analytics" element={<ProtectedRoute requiredFeature="analytics"><PageTransition><Analytics /></PageTransition></ProtectedRoute>} />
+        <Route path="/analytics" element={<ProtectedRoute><PageTransition><Analytics /></PageTransition></ProtectedRoute>} />
         {/* Virtual cards are "Coming soon" + admin-only: a regular
             user turned away by the gate lands on the page itself,
             whose own role check renders the coming-soon panel —
