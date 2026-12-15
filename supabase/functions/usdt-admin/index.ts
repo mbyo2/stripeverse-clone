@@ -1,0 +1,156 @@
+// usdt-admin: admin/super-admin operations for the custodial USDT
+// pool. Money release (withdrawal approve/broadcast/confirm) is a
+// governance surface: super_admin only, per the 2026-11-19 role split
+// (admin = day-to-day monitoring; super_admin = treasury/money
+// release). Pool overview is readable by admin + super_admin.
+//
+// POST { action: "overview" }
+// POST { action: "queue" }                       queued withdrawals
+// POST { action: "withdrawal", withdrawal_id, transition:
+//        approve|reject|broadcast|confirm|fail, tx_hash?, note? }
+// POST { action: "set_hot_wallet", chain, address }
+// POST { action: "set_fee", chain, fee_micro }
+// POST { action: "update_config", patch: {...} }
+// POST { action: "refresh_pools" }               trigger watcher scan
+//
+// Signing itself never happens here: broadcast only RECORDS the tx
+// hash after the CEO hot-wallet signer has sent it.
+
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { requireAdmin, requireSuperAdmin } from "../_shared/auth.ts";
+import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
+import { isValidDestination, usdtChain } from "../_shared/usdt-core.ts";
+import {
+  adminClient,
+  corsHeaders,
+  evmXpubConfigured,
+  json,
+  tronXpubConfigured,
+} from "../_shared/usdt-server.ts";
+
+const CRAFTED = [
+  "Unknown network.",
+  "That hot wallet address is not valid for this network.",
+  "Unknown action.",
+  "withdrawal_id and transition required",
+];
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+  const admin = adminClient();
+  try {
+    const body = await req.json().catch(() => ({}));
+    const action = body?.action;
+
+    if (action === "overview" || action === "queue") {
+      const auth = await requireAdmin(req, corsHeaders);
+      if ("response" in auth && auth.response) return auth.response;
+      if (action === "overview") {
+        const { data, error } = await admin.rpc("usdt_pool_overview");
+        if (error) throwRpcError(error, "Could not load pool overview.");
+        return json({
+          ...data,
+          configured: {
+            evm_xpub: evmXpubConfigured(),
+            tron_xpub: tronXpubConfigured(),
+          },
+        });
+      }
+      const { data } = await admin
+        .from("usdt_withdrawals")
+        .select(
+          "id, user_id, chain, to_address, amount_micro, fee_micro, status, pool_covered, tx_hash, created_at",
+        )
+        .in("status", ["queued", "queued_pool", "approved", "broadcast"])
+        .order("created_at", { ascending: true })
+        .limit(200);
+      return json({ withdrawals: data ?? [] });
+    }
+
+    // Everything below moves money or changes governance config.
+    const auth = await requireSuperAdmin(req, corsHeaders);
+    if ("response" in auth && auth.response) return auth.response;
+    const adminUser = (auth as { user: { id: string } }).user;
+
+    if (action === "withdrawal") {
+      if (!body?.withdrawal_id || !body?.transition) {
+        throw new Error("withdrawal_id and transition required");
+      }
+      const { data, error } = await admin.rpc("usdt_admin_withdrawal", {
+        p_admin_id: adminUser.id,
+        p_withdrawal_id: body.withdrawal_id,
+        p_action: body.transition,
+        p_tx_hash: body.tx_hash ?? null,
+        p_note: body.note ?? null,
+      });
+      if (error) throwRpcError(error, "Withdrawal transition failed.");
+      return json(data);
+    }
+
+    if (action === "set_hot_wallet") {
+      const chain = usdtChain(String(body?.chain ?? ""));
+      if (!chain) throw new Error("Unknown network.");
+      const address = String(body?.address ?? "").trim();
+      if (!isValidDestination(chain, address)) {
+        throw new Error(
+          "That hot wallet address is not valid for this network.",
+        );
+      }
+      const { data: pool } = await admin
+        .from("usdt_pools")
+        .select("observed_balance_micro")
+        .eq("chain", chain.id)
+        .maybeSingle();
+      const { data, error } = await admin.rpc("usdt_set_pool_observation", {
+        p_chain: chain.id,
+        p_hot_wallet_address: address,
+        p_observed_balance_micro: pool?.observed_balance_micro ?? 0,
+        p_source: "admin-set-hot-wallet",
+      });
+      if (error) throwRpcError(error, "Could not set hot wallet.");
+      return json(data);
+    }
+
+    if (action === "set_fee") {
+      const chain = usdtChain(String(body?.chain ?? ""));
+      if (!chain) throw new Error("Unknown network.");
+      const { data, error } = await admin.rpc("usdt_set_withdraw_fee", {
+        p_chain: chain.id,
+        p_fee_micro: Number(body?.fee_micro ?? 0),
+      });
+      if (error) throwRpcError(error, "Could not set fee.");
+      return json(data);
+    }
+
+    if (action === "update_config") {
+      const patch = body?.patch ?? {};
+      const allowed = [
+        "deposits_enabled",
+        "withdrawals_enabled",
+        "convert_enabled",
+        "min_deposit_micro",
+        "min_withdraw_micro",
+        "max_withdraw_micro",
+        "convert_spread_bps",
+      ];
+      const clean: Record<string, unknown> = {};
+      for (const key of allowed) {
+        if (key in patch) clean[key] = patch[key];
+      }
+      const { data, error } = await admin.rpc("usdt_update_config", {
+        p_patch: clean,
+      });
+      if (error) throwRpcError(error, "Could not update config.");
+      return json(data);
+    }
+
+    throw new Error("Unknown action.");
+  } catch (e) {
+    return json(
+      { error: publicErrorMessage(e, "USDT admin action failed.", CRAFTED) },
+      400,
+    );
+  }
+});

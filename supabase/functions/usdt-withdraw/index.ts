@@ -1,0 +1,135 @@
+// usdt-withdraw: user-facing custodial USDT withdrawals.
+// Reserve-first + queued (see migration 20261281): the balance is
+// reserved at request time, an admin approves, the CEO hot-wallet
+// signer broadcasts, settlement posts on confirmation. When the
+// observed pool cannot cover a withdrawal it queues as queued_pool —
+// honestly labelled and cancellable — never silently promised.
+//
+// POST { action: "create", chain, to_address, amount, idempotency_key }
+// POST { action: "cancel", withdrawal_id }
+// POST { action: "list" }
+// Auth: user JWT. KYC verified + account not frozen for create.
+
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { requireAuth } from "../_shared/auth.ts";
+import {
+  ACCOUNT_FROZEN_MESSAGE,
+  assertAccountNotFrozen,
+} from "../_shared/account-freeze.ts";
+import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
+import {
+  formatMicroUsdt,
+  isValidDestination,
+  parseUsdtAmount,
+  usdtChain,
+} from "../_shared/usdt-core.ts";
+import {
+  adminClient,
+  assertKycVerified,
+  corsHeaders,
+  json,
+  loadUsdtConfig,
+} from "../_shared/usdt-server.ts";
+
+const CRAFTED = [
+  ACCOUNT_FROZEN_MESSAGE,
+  "Identity verification is required",
+  "Unknown network.",
+  "That destination address is not valid for this network.",
+  "idempotency_key must be a string of at least 8 characters",
+  "withdrawal_id required",
+  "Unknown action.",
+];
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+  const auth = await requireAuth(req, corsHeaders);
+  if ("response" in auth && auth.response) return auth.response;
+  const user = (auth as { user: { id: string } }).user;
+  const admin = adminClient();
+  try {
+    const body = await req.json().catch(() => ({}));
+    const action = body?.action;
+
+    if (action === "list") {
+      const { data } = await admin
+        .from("usdt_withdrawals")
+        .select(
+          "id, chain, to_address, amount_micro, fee_micro, status, pool_covered, tx_hash, created_at, decided_at, broadcast_at, confirmed_at",
+        )
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      return json({ withdrawals: data ?? [] });
+    }
+
+    if (action === "cancel") {
+      if (!body?.withdrawal_id) throw new Error("withdrawal_id required");
+      const { data, error } = await admin.rpc("usdt_cancel_withdrawal", {
+        p_user_id: user.id,
+        p_withdrawal_id: body.withdrawal_id,
+      });
+      if (error) throwRpcError(error, "Could not cancel the withdrawal.");
+      return json(data);
+    }
+
+    if (action === "create") {
+      const chain = usdtChain(String(body?.chain ?? ""));
+      if (!chain) throw new Error("Unknown network.");
+      const toAddress = String(body?.to_address ?? "").trim();
+      if (!isValidDestination(chain, toAddress)) {
+        throw new Error(
+          "That destination address is not valid for this network.",
+        );
+      }
+      const parsed = parseUsdtAmount(String(body?.amount ?? ""));
+      if (!parsed.ok) throw new Error(parsed.error);
+      if (
+        typeof body?.idempotency_key !== "string" ||
+        body.idempotency_key.length < 8
+      ) {
+        throw new Error(
+          "idempotency_key must be a string of at least 8 characters",
+        );
+      }
+      const config = await loadUsdtConfig(admin);
+      if (!config.withdrawals_enabled) {
+        return json({
+          status: "not_enabled",
+          error:
+            "USDT withdrawals are not enabled yet. Your balance is safe and visible; withdrawals open once the pool is funded.",
+        }, 409);
+      }
+      if (parsed.micro < BigInt(config.min_withdraw_micro)) {
+        throw new Error(
+          `Minimum withdrawal is ${formatMicroUsdt(BigInt(config.min_withdraw_micro))} USDT.`,
+        );
+      }
+      await assertAccountNotFrozen(admin, user.id);
+      await assertKycVerified(admin, user.id);
+      const { data, error } = await admin.rpc("usdt_reserve_withdrawal", {
+        p_user_id: user.id,
+        p_chain: chain.id,
+        p_to_address: toAddress,
+        p_amount_micro: parsed.micro.toString(),
+        p_idempotency_key: body.idempotency_key,
+      });
+      if (error) throwRpcError(error, "Withdrawal could not be queued.");
+      return json({
+        ...data,
+        message: data?.status === "queued_pool"
+          ? "Queued. The withdrawal pool on this network is being funded; you can cancel any time before approval for a full refund to your balance."
+          : "Queued for approval. You will see the transaction hash here once it is broadcast.",
+      });
+    }
+
+    throw new Error("Unknown action.");
+  } catch (e) {
+    return json(
+      { error: publicErrorMessage(e, "Withdrawal request failed.", CRAFTED) },
+      400,
+    );
+  }
+});

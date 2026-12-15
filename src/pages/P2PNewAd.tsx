@@ -237,6 +237,26 @@ export default function P2PNewAd() {
             </Alert>
           )}
 
+          <div className="space-y-2">
+            <Label>Asset</Label>
+            <Select value="BTC" disabled>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="BTC">Bitcoin (BTC)</SelectItem>
+                <SelectItem value="USDT" disabled>
+                  Tether USD (USDT) — coming with the dollar balance
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-muted-foreground">
+              P2P escrow is Bitcoin-only today. USDT ads open once USDT
+              escrow is live — the option is shown so the roadmap is
+              honest, not as a working market yet.
+            </p>
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>I want to</Label>

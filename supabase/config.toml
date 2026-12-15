@@ -274,3 +274,18 @@ verify_jwt = false
 
 [functions.wallet-deposit]
 verify_jwt = true
+
+[functions.usdt-deposit-address]
+verify_jwt = true
+
+[functions.usdt-watcher]
+verify_jwt = false
+
+[functions.usdt-withdraw]
+verify_jwt = true
+
+[functions.usdt-convert]
+verify_jwt = true
+
+[functions.usdt-admin]
+verify_jwt = true

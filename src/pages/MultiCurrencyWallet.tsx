@@ -16,6 +16,7 @@ import { useFeatureVisibility, useHasReceivingAccounts } from "@/hooks/useFeatur
 import { useAccount } from '@/contexts/AccountContext';
 import { resolveExchangeRate } from '@/utils/exchangeRates';
 import { format } from 'date-fns';
+import CustodialUsdtCard from '@/components/wallet/CustodialUsdtCard';
 
 const CURRENCIES = [
   { code: 'ZMW', name: 'Zambian Kwacha', flag: '🇿🇲', symbol: 'K' },
@@ -223,6 +224,8 @@ const MultiCurrencyWallet = () => {
             </div>
           </TabsContent>
         </Tabs>
+
+        <CustodialUsdtCard />
 
         {/* Receiving accounts follow the feature registry (CEO
             directive 2026-10-30): hidden while the feature is off,
