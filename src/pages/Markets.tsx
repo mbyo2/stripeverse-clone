@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import PriceChart, { type ChartMode } from "@/components/markets/PriceChart";
 import Sparkline from "@/components/markets/Sparkline";
 import AlertsPanel from "@/components/markets/AlertsPanel";
+import { ScopeBadge } from "@/components/ScopeBadge";
 import { useToast } from "@/hooks/use-toast";
 import {
   MARKET_COINS,
@@ -212,7 +213,7 @@ const Markets = () => {
         {/* Navy hero strip — the classic PayPal shell colour. */}
         <section className="bg-navy text-white">
           <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Markets</h1>
+            <h1 className="flex flex-wrap items-center gap-3 text-3xl font-extrabold tracking-tight sm:text-4xl">Markets <ScopeBadge feature="markets" className="ring-1 ring-white/50" /></h1>
             <p className="mt-2 max-w-2xl text-sm text-white/85 sm:text-base">
               Live crypto prices and charts, free for everyone. Prices come from Coinbase Exchange public market
               data and refresh every 30 seconds. BMaGlass Pay&apos;s wallet is Bitcoin — the other coins are market

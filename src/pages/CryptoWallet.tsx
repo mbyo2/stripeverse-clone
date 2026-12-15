@@ -9,6 +9,7 @@ import { TronUsdtCard } from "@/components/web3/TronUsdtCard";
 import { ConvertQuoteCard } from "@/components/web3/ConvertQuoteCard";
 import { RequestPayoutForm } from "@/components/web3/RequestPayoutForm";
 import { PayoutHistoryTable } from "@/components/web3/PayoutHistoryTable";
+import { ScopeBadge } from "@/components/ScopeBadge";
 
 const CryptoWallet = () => {
   const [refreshKey, setRefreshKey] = useState(0);
@@ -18,7 +19,7 @@ const CryptoWallet = () => {
     <Web3Provider>
       <div className="container mx-auto max-w-5xl space-y-6 p-4 pb-20 md:p-6">
         <header className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Crypto Wallet</h1>
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">Crypto Wallet <ScopeBadge feature="externalWallet" /></h1>
           <p className="text-sm text-muted-foreground">
             Your external wallet, non-custodial: USDT (USD) across Ethereum, Base, Polygon,
             Arbitrum and BNB Smart Chain, Tron TRC-20 watch &amp; receive, plus USDC and

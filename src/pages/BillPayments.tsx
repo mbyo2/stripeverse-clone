@@ -1,4 +1,5 @@
 import Header from '@/components/Header';
+import { ScopeBadge } from '@/components/ScopeBadge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -19,7 +20,7 @@ const BillPayments = () => {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="pt-6 pb-16 px-4 sm:px-6 max-w-[1200px] mx-auto w-full">
-        <h1 className="text-greeting text-foreground">Bill Payments</h1>
+        <h1 className="text-greeting text-foreground flex flex-wrap items-center gap-2">Bill Payments <ScopeBadge feature="billPayments" /></h1>
         <p className="text-sm text-muted-foreground mt-1 mb-6">Pay utilities, airtime, TV subscriptions and more</p>
 
         <Alert className="mb-6">

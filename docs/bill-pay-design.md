@@ -14,7 +14,7 @@ https://lenco-api.readme.io/reference/bill-payments
   Lenco proxies; `pay` refuses 503 until `LENCO_BILLPAY_ENABLED=true`.
   Secrets (names): `LENCO_BILLPAY_SECRET_KEY`, `LENCO_BILLPAY_ENVIRONMENT`,
   `LENCO_BILLPAY_ACCOUNT_ID`, `LENCO_BILLPAY_ENABLED`.
-- Migration `20261280`: provider columns, status CHECK
+- Migration `20261281`: provider columns, status CHECK
   (pending|successful|failed|refunded), RLS SELECT-own only, scoped grants.
 - `_shared/bill-payments.ts` pure logic + vitest pins.
 

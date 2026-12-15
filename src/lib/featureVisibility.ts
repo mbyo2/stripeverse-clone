@@ -75,7 +75,6 @@ export type FeatureKey =
   | "cardProcessing"
   | "payLater"
   | "settlements"
-  | "cryptoPayouts"
   | "legacyCheckout"
   | "paymentMethods"
   | "inactivePaymentSettings";
@@ -145,9 +144,11 @@ export const FEATURE_REGISTRY: Record<FeatureKey, FeatureDefinition> = {
   settlements: {
     note: "Settlement reports are never generated (nothing writes settlement_reports), so the page is permanently empty.",
   },
-  cryptoPayouts: {
-    note: "EVM/USDC payout page: no payout treasury is configured and no payout has ever been requested or paid; not part of the Bitcoin product.",
-  },
+  // cryptoPayouts retired 2026-12-15 (CEO: features visible): the
+  // /wallet/crypto page is now the non-custodial USDT multi-chain
+  // external wallet, open to every signed-in user. The gate was
+  // presentation-only; payout requests still need admin approval
+  // server-side and BMaGlass Pay never holds the external funds.
   legacyCheckout: {
     note: "Legacy demo checkout (/checkout): no product catalogue behind it, its mobile-money panel answers not_configured, its card panel has no processor, and its USSD panel quotes merchant codes that were never issued. The live guest checkout is /pay/:code.",
   },
@@ -242,7 +243,6 @@ export const FEATURE_ROUTE_MAP: Record<string, FeatureKey> = {
   "/pay-later": "payLater",
   "/settlements": "settlements",
   "/receiving-accounts": "receivingAccounts",
-  "/wallet/crypto": "cryptoPayouts",
   "/card/new": "virtualCards",
   "/card/:id": "virtualCards",
   "/card/:id/fund": "virtualCards",
@@ -260,6 +260,8 @@ export const WORKING_FEATURE_ROUTES: readonly string[] = [
   "/wallet",
   "/bitcoin-wallet",
   "/bitcoin-wallet/self-custody",
+  "/wallet/crypto",
+  "/markets",
   "/p2p",
   "/p2p/ads/new",
   "/p2p/my-ads",

@@ -289,7 +289,7 @@ const AnimatedRoutes = () => {
         <Route path="/wallet" element={<ProtectedPage><Wallet /></ProtectedPage>} />
         <Route path="/bitcoin-wallet" element={<ProtectedPage><BitcoinWallet /></ProtectedPage>} />
         <Route path="/bitcoin-wallet/self-custody" element={<ProtectedPage><SelfCustodyWallet /></ProtectedPage>} />
-        <Route path="/wallet/crypto" element={<ProtectedPage><FeatureRouteGate feature="cryptoPayouts"><CryptoWallet /></FeatureRouteGate></ProtectedPage>} />
+        <Route path="/wallet/crypto" element={<ProtectedPage><CryptoWallet /></ProtectedPage>} />
         <Route path="/wallet-reconciliation" element={<ProtectedPage><WalletReconciliationPage /></ProtectedPage>} />
         <Route path="/transactions" element={<ProtectedPage><Transactions /></ProtectedPage>} />
         <Route path="/transaction-list" element={<ProtectedPage><TransactionList /></ProtectedPage>} />

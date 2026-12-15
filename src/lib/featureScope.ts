@@ -214,6 +214,7 @@ export const ROUTE_FEATURE_SCOPE: Record<string, FeatureScopeKey> = {
   "/bitcoin-wallet": "bitcoinWallet",
   "/bitcoin-wallet/self-custody": "selfCustodyWallet",
   "/wallet/crypto": "externalWallet",
+  "/markets": "markets",
   "/p2p": "p2p",
   "/wallet": "fiatWallet",
   "/multi-currency": "multiCurrency",

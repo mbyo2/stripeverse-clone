@@ -71,8 +71,7 @@ const QuickActions = () => {
     {
       icon: Bitcoin,
       label: "Crypto",
-      description: "EVM payouts",
-      feature: "cryptoPayouts" as FeatureKey,
+      description: "USDT · external wallet",
       onClick: () => navigate("/wallet/crypto"),
     },
   ];

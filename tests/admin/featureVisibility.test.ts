@@ -88,7 +88,6 @@ describe("registry shape", () => {
         "cardProcessing",
         "payLater",
         "settlements",
-        "cryptoPayouts",
         "legacyCheckout",
         "paymentMethods",
         "inactivePaymentSettings",

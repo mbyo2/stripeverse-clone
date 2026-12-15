@@ -268,8 +268,9 @@ const Header = () => {
                 </Button>
               </Link>
               <Link to="/markets">
-                <Button variant="ghost" size="sm" className={navBtnClass(isActive("/markets"))}>
+                <Button variant="ghost" size="sm" className={`${navBtnClass(isActive("/markets"))} gap-1.5`}>
                   Markets
+                  <ScopeBadge feature="markets" className="hidden 2xl:inline-flex" />
                 </Button>
               </Link>
 
