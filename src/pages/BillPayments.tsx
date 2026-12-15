@@ -26,8 +26,8 @@ const BillPayments = () => {
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Bill payments are not live yet</AlertTitle>
           <AlertDescription>
-            No biller integration is connected, so payments are disabled and no money will be taken.
-            You can browse the biller list and view your payment history below.
+            Airtime, electricity and TV bill payments are being connected. Until a biller is live here, payments are disabled and no money will be taken.
+            You can browse the planned biller list and view your payment history below.
           </AlertDescription>
         </Alert>
 
@@ -46,6 +46,7 @@ const BillPayments = () => {
                         <CardContent className="p-4 text-center">
                           <span className="text-2xl mb-2 block">{biller.icon}</span>
                           <p className="font-medium text-sm">{biller.name}</p>
+                          <Badge variant="secondary" className="mt-1">Coming soon</Badge>
                         </CardContent>
                       </Card>
                     ))}
@@ -69,7 +70,7 @@ const BillPayments = () => {
                         </div>
                         <div className="text-right">
                           <p className="font-semibold tabular-nums">ZMW {Number(p.amount).toLocaleString()}</p>
-                          <Badge variant={p.status === 'completed' ? 'default' : 'secondary'}>{p.status}</Badge>
+                          <Badge variant={p.status === 'successful' || p.status === 'completed' ? 'default' : 'secondary'}>{p.status}</Badge>
                         </div>
                       </div>
                     ))}
