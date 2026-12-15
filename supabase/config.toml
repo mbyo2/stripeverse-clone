@@ -289,3 +289,6 @@ verify_jwt = true
 
 [functions.usdt-admin]
 verify_jwt = true
+
+[functions.bill-pay]
+verify_jwt = true
