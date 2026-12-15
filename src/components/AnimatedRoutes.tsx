@@ -84,6 +84,7 @@ const AdminMastercardMove = lazy(() => import('@/pages/AdminMastercardMove'));
 const AdminMoonpay = lazy(() => import('@/pages/AdminMoonpay'));
 const AdminPaypal = lazy(() => import('@/pages/AdminPaypal'));
 const AdminBankPayouts = lazy(() => import('@/pages/AdminBankPayouts'));
+const AdminFloat = lazy(() => import('@/pages/AdminFloat'));
 const AdminTransactions = lazy(() => import('@/pages/AdminTransactions'));
 const Developers = lazy(() => import('@/pages/Developers'));
 const RequestMoney = lazy(() => import('@/pages/RequestMoney'));
@@ -341,6 +342,8 @@ const AnimatedRoutes = () => {
         <Route path="/admin/moonpay" element={<RoleGuardedPage roles={['super_admin']}><AdminMoonpay /></RoleGuardedPage>} />
         <Route path="/admin/paypal" element={<RoleGuardedPage roles={['admin', 'super_admin']}><AdminPaypal /></RoleGuardedPage>} />
         <Route path="/admin/bank-payouts" element={<RoleGuardedPage roles={['admin', 'super_admin']}><AdminBankPayouts /></RoleGuardedPage>} />
+        {/* Platform float: admin reads, super_admin records (RPCs enforce). */}
+        <Route path="/admin/float" element={<RoleGuardedPage roles={['admin', 'super_admin']}><AdminFloat /></RoleGuardedPage>} />
         <Route path="/admin/p2p" element={<RoleGuardedPage roles={P2P_ADMIN_ROLES}><AdminP2P /></RoleGuardedPage>} />
         <Route path="/admin/identity" element={<RoleGuardedPage roles={ADMIN_ROLES}><AdminIdentity /></RoleGuardedPage>} />
         <Route path="/admin/users/:userId" element={<RoleGuardedPage roles={ADMIN_ROLES}><AdminUserDetail /></RoleGuardedPage>} />
