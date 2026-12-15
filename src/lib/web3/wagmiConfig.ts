@@ -1,4 +1,6 @@
-import { getDefaultConfig } from "@rainbow-me/rainbowkit";
+import { getDefaultConfig, connectorsForWallets } from "@rainbow-me/rainbowkit";
+import { injectedWallet, coinbaseWallet } from "@rainbow-me/rainbowkit/wallets";
+import { createConfig, http } from "wagmi";
 import { mainnet, base, polygon, arbitrum, sepolia } from "wagmi/chains";
 
 // WalletConnect Project ID is publishable (safe in client code).
@@ -35,9 +37,47 @@ export const NATIVE_SYMBOLS: Record<number, string> = {
   [sepolia.id]: "ETH",
 };
 
-export const wagmiConfig = getDefaultConfig({
-  appName: "BMaGlass Pay",
-  projectId: WALLETCONNECT_PROJECT_ID,
-  chains: SUPPORTED_CHAINS as any,
-  ssr: false,
-});
+// Explicit public RPCs — must stay in sync with connect-src in vercel.json,
+// otherwise the browser CSP blocks balance/contract reads after connecting.
+export const CHAIN_RPCS: Record<number, string> = {
+  [mainnet.id]: "https://ethereum-rpc.publicnode.com",
+  [base.id]: "https://mainnet.base.org",
+  [polygon.id]: "https://polygon-bor-rpc.publicnode.com",
+  [arbitrum.id]: "https://arb1.arbitrum.io/rpc",
+  [sepolia.id]: "https://ethereum-sepolia-rpc.publicnode.com",
+};
+
+const transports = Object.fromEntries(
+  SUPPORTED_CHAINS.map((c) => [c.id, http(CHAIN_RPCS[c.id])]),
+) as any;
+
+const hasWalletConnectProjectId =
+  WALLETCONNECT_PROJECT_ID !== "REPLACE_WITH_WALLETCONNECT_PROJECT_ID" &&
+  WALLETCONNECT_PROJECT_ID.length >= 16;
+
+// With a real Reown project ID: full RainbowKit set incl. WalletConnect QR.
+// Without one, WalletConnect connectors error on connect (invalid projectId),
+// so offer only connectors that work standalone: injected browser wallets
+// (MetaMask, Phantom, Binance, Trust, Rabby...) and Coinbase Wallet.
+export const wagmiConfig = hasWalletConnectProjectId
+  ? getDefaultConfig({
+      appName: "BMaGlass Pay",
+      projectId: WALLETCONNECT_PROJECT_ID,
+      chains: SUPPORTED_CHAINS as any,
+      transports,
+      ssr: false,
+    })
+  : createConfig({
+      chains: SUPPORTED_CHAINS as any,
+      transports,
+      ssr: false,
+      connectors: connectorsForWallets(
+        [
+          {
+            groupName: "Popular",
+            wallets: [injectedWallet, coinbaseWallet],
+          },
+        ],
+        { appName: "BMaGlass Pay", projectId: WALLETCONNECT_PROJECT_ID },
+      ),
+    });
