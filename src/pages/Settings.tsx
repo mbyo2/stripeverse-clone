@@ -1,4 +1,5 @@
 import { toUserFacingError } from "@/utils/userFacingError";
+import { ScopeBadge } from "@/components/ScopeBadge";
 
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -288,7 +289,10 @@ const Settings = () => {
       <main className="flex-1 pt-6 pb-16 px-4 sm:px-6 max-w-[1200px] mx-auto w-full">
         {/* Page header */}
         <div className="mb-8">
-          <h1 className="text-greeting text-foreground">Settings</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-greeting text-foreground">Settings</h1>
+            <ScopeBadge feature="settings" />
+          </div>
           <p className="text-sm text-muted-foreground mt-1">Manage your account preferences</p>
         </div>
 

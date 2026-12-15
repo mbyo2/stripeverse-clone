@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ScopeBadge } from "@/components/ScopeBadge";
 import Header from '@/components/Header';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -270,7 +271,10 @@ const SubAccounts = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
           <div>
-            <h1 className="text-greeting text-foreground">Sub-accounts</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-greeting text-foreground">Sub-accounts</h1>
+              <ScopeBadge feature="subAccounts" />
+            </div>
             <p className="text-sm text-muted-foreground mt-1">
               Separate accounts under your one login — each with its own wallets and balances.
             </p>

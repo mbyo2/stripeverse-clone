@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ScopeBadge } from "@/components/ScopeBadge";
 import { useNavigate } from "react-router";
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -941,8 +942,9 @@ function TradePanel({ onDone }: { onDone: () => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
+        <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
           <ArrowLeftRight className="h-5 w-5" /> Sell Bitcoin
+          <ScopeBadge feature="sellForZmw" />
         </CardTitle>
         <CardDescription>
           Sell Bitcoin from your custodial balance — the ZMW lands in your ZMW wallet straight away.
@@ -1278,7 +1280,11 @@ export default function BitcoinWallet() {
       <Header />
       <main className="flex-1">
         <section className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 pt-8 pb-20 md:py-10">
-          <h1 className="text-greeting mb-6">Bitcoin Wallet</h1>
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            <h1 className="text-greeting">Bitcoin Wallet</h1>
+            <ScopeBadge feature="bitcoinWallet" />
+            <ScopeBadge feature="lightning" label="Lightning · Global" />
+          </div>
 
           {/* Balance hero — the PayPal anatomy (CEO rollout
               2026-11-11): the BTC balance is this surface's headline

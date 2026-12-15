@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { ScopeBadge, ScopeNotice } from "@/components/ScopeBadge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { WalletPageSkeleton } from "@/components/ui/skeletons";
 import { Button } from "@/components/ui/button";
@@ -317,11 +318,15 @@ const Wallet = () => {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
           <div>
-            <h1 className="text-greeting text-foreground">Wallet</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-greeting text-foreground">Wallet</h1>
+              <ScopeBadge feature="fiatWallet" />
+            </div>
             <p className="text-[13px] text-muted-foreground mt-1">
               Manage your money and cards
               {selectedAccountId && <> · Viewing <span className="font-medium text-foreground">{selectedAccountName}</span></>}
             </p>
+            <ScopeNotice feature="fiatWallet" className="mt-2" />
           </div>
           
           <div className="flex flex-wrap gap-2">

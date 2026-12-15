@@ -1,5 +1,6 @@
 
 import React from "react";
+import { ScopeBadge, ScopeExplainer } from "@/components/ScopeBadge";
 import { useNavigate } from "react-router";
 import { useFeatureVisibility } from "@/hooks/useFeatureVisibility";
 import { useAuth } from "@/contexts/AuthContext";
@@ -133,6 +134,10 @@ const Dashboard = () => {
               2026-11-11): the bold greeting, one quiet subline. The
               fiat total rides the subline; the Bitcoin wallet below
               is the page's hero. */}
+          {/* First-visit scope explainer (CEO 2026-12-15): Bitcoin
+              is global, Zambian fiat rails are Zambia only. Shows
+              once, dismissible, never claims to know the country. */}
+          <ScopeExplainer className="mt-6" />
           <div className="mt-6 mb-6">
             <h1 className="text-greeting text-foreground">Welcome back, {firstName}</h1>
             <p className="text-[13px] text-muted-foreground mt-1">
@@ -148,7 +153,7 @@ const Dashboard = () => {
               mark only, never on buttons or bands. */}
           <div className="bg-[#60CDFF] dark:bg-card dark:border dark:border-border rounded-[24px] p-5 mb-6 text-slate-950 dark:text-card-foreground">
             <div className="flex items-start justify-between gap-4 mb-5">
-              <p className="text-sm font-semibold">Bitcoin Wallet</p>
+              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">Bitcoin Wallet <ScopeBadge feature="bitcoinWallet" /></p>
               <div className="w-11 h-11 shrink-0 rounded-2xl bg-white flex items-center justify-center" aria-hidden="true">
                 <Bitcoin className="h-6 w-6 text-bitcoin" />
               </div>
@@ -209,6 +214,7 @@ const Dashboard = () => {
                     <ActionIcon className="h-6 w-6 text-secondary-foreground" />
                   </span>
                   <span className="text-xs font-medium text-foreground">{action}</span>
+                  {action === "Sell" && <ScopeBadge feature="sellForZmw" />}
                 </Link>
               );
             })}
@@ -227,7 +233,7 @@ const Dashboard = () => {
           )}
 
           {/* Supporting layer: everyday money and activity under the wallet. */}
-          <h2 className="text-base font-semibold text-foreground mb-4">Your everyday money</h2>
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground mb-4">Your everyday money <ScopeBadge feature="zmwWallet" /></h2>
 
           {/* Everyday balance — a quiet hairline card (the fiat total
               no longer wears a colour band) with its quick actions as
@@ -405,6 +411,7 @@ const Dashboard = () => {
                   <CardTitle className="text-lg font-semibold flex items-center gap-2">
                     <Wallet className="h-4 w-4 text-primary" />
                     Your accounts
+                    <ScopeBadge feature="subAccounts" />
                   </CardTitle>
                   <Button variant="link" size="sm" asChild className="font-medium px-0">
                     <Link to="/sub-accounts">View all</Link>

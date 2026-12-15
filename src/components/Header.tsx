@@ -89,6 +89,7 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { AccountSwitcherList } from "@/components/AccountSwitcher";
 import Logo from "@/components/Logo";
+import { ScopeBadge } from "@/components/ScopeBadge";
 
 const Header = () => {
   const { user, signOut, isAuthReady, hasStoredSession } = useAuth();
@@ -194,8 +195,11 @@ const Header = () => {
         isActive(to) ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted'
       }`}
     >
-      <Icon className="h-4 w-4" />
-      <span>{children}</span>
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="flex-1 min-w-0">{children}</span>
+      {/* Scope pill (CEO 2026-12-15): Zambia-only vs Global, from
+          the registry route map; neutral routes render nothing. */}
+      <ScopeBadge route={to} />
     </Link>
   );
 
@@ -251,11 +255,13 @@ const Header = () => {
                   }`}
                 >
                   <Bitcoin className="h-4 w-4 text-bitcoin" /> Bitcoin Wallet
+                  <ScopeBadge feature="bitcoinWallet" className="hidden 2xl:inline-flex" />
                 </Button>
               </Link>
               <Link to="/p2p">
-                <Button variant="ghost" size="sm" className={navBtnClass(isActive("/p2p"))}>
+                <Button variant="ghost" size="sm" className={`${navBtnClass(isActive("/p2p"))} gap-1.5`}>
                   P2P Trading
+                  <ScopeBadge feature="p2p" className="hidden 2xl:inline-flex" />
                 </Button>
               </Link>
 
@@ -265,32 +271,37 @@ const Header = () => {
                     Send & Request <ChevronDown className="h-3 w-3" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuContent align="start" className="w-64">
                   <DropdownMenuItem asChild>
                     <Link to="/transfer" className="flex items-center gap-2">
                       <ArrowLeftRight className="h-4 w-4" /> Transfer Money
+                      <ScopeBadge route="/transfer" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/send-money" className="flex items-center gap-2">
                       <DollarSign className="h-4 w-4" /> Send Money
+                      <ScopeBadge route="/send-money" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/request-money" className="flex items-center gap-2">
                       <Globe className="h-4 w-4" /> Request Money
+                      <ScopeBadge route="/request-money" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   {canSeeFeature('bankTransfers') && (
                   <DropdownMenuItem asChild>
                     <Link to="/bank-transfers" className="flex items-center gap-2">
                       <Building2 className="h-4 w-4" /> Bank Transfers
+                      <ScopeBadge route="/bank-transfers" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
                     <Link to="/bulk-payments" className="flex items-center gap-2">
                       <FileSpreadsheet className="h-4 w-4" /> Bulk Payments
+                      <ScopeBadge route="/bulk-payments" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
@@ -306,6 +317,7 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link to="/qr-payments" className="flex items-center gap-2">
                       <Globe className="h-4 w-4" /> QR Payments
+                      <ScopeBadge route="/qr-payments" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -317,26 +329,30 @@ const Header = () => {
                     Wallet <ChevronDown className="h-3 w-3" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuContent align="start" className="w-64">
                   <DropdownMenuItem asChild>
                     <Link to="/bitcoin-wallet" className="flex items-center gap-2">
                       <Bitcoin className="h-4 w-4 text-bitcoin" /> Bitcoin Wallet
+                      <ScopeBadge route="/bitcoin-wallet" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                     <Link to="/wallet" className="flex items-center gap-2">
                       <Wallet className="h-4 w-4" /> My Wallet
+                      <ScopeBadge route="/wallet" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/multi-currency" className="flex items-center gap-2">
                       <Coins className="h-4 w-4" /> Multi-Currency
+                      <ScopeBadge route="/multi-currency" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/sub-accounts" className="flex items-center gap-2">
                       <Layers className="h-4 w-4" /> Sub-accounts
+                      <ScopeBadge route="/sub-accounts" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
@@ -348,6 +364,7 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link to="/card/new" className="flex items-center gap-2">
                       <CardIcon className="h-4 w-4" /> Virtual Cards
+                      <ScopeBadge route="/card/new" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   )}
@@ -378,6 +395,7 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link to="/savings" className="flex items-center gap-2">
                       <Star className="h-4 w-4" /> Savings
+                      <ScopeBadge route="/savings" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
@@ -399,7 +417,7 @@ const Header = () => {
                     Business <ChevronDown className="h-3 w-3" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuContent align="start" className="w-64">
                   <DropdownMenuItem asChild>
                     <Link to="/business" className="flex items-center gap-2">
                       <Users className="h-4 w-4" /> Business Tools
@@ -409,27 +427,32 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link to="/collect-payments" className="flex items-center gap-2">
                       <Banknote className="h-4 w-4" /> Collect Payments
+                      <ScopeBadge route="/collect-payments" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   )}
                   <DropdownMenuItem asChild>
                     <Link to="/payment-links" className="flex items-center gap-2">
                       <Link2 className="h-4 w-4" /> Payment Links
+                      <ScopeBadge route="/payment-links" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/pos" className="flex items-center gap-2">
                       <Store className="h-4 w-4" /> Bitcoin POS
+                      <ScopeBadge route="/pos" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/split-payments" className="flex items-center gap-2">
                       <GitBranch className="h-4 w-4" /> Split Payments
+                      <ScopeBadge route="/split-payments" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/invoices" className="flex items-center gap-2">
                       <FileText className="h-4 w-4" /> Invoices
+                      <ScopeBadge route="/invoices" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
@@ -472,12 +495,14 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link to="/escrow" className="flex items-center gap-2">
                       <Lock className="h-4 w-4" /> Escrow
+                      <ScopeBadge route="/escrow" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   {canSeeFeature('billPayments') && (
                   <DropdownMenuItem asChild>
                     <Link to="/bill-payments" className="flex items-center gap-2">
                       <Zap className="h-4 w-4" /> Bill Payments
+                      <ScopeBadge route="/bill-payments" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   )}
@@ -485,6 +510,7 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link to="/agent-network" className="flex items-center gap-2">
                       <Globe className="h-4 w-4" /> Agent Network
+                      <ScopeBadge route="/agent-network" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   )}
@@ -508,11 +534,13 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link to="/developers" className="flex items-center gap-2">
                       <Code2 className="h-4 w-4" /> Developers
+                      <ScopeBadge route="/developers" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link to="/developers/connectors" className="flex items-center gap-2">
                       <Blocks className="h-4 w-4" /> Connectors &amp; SDKs
+                      <ScopeBadge route="/developers/connectors" className="ml-auto" />
                     </Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -877,7 +905,8 @@ const Header = () => {
                       }`}
                     >
                       <Bitcoin className={`h-4 w-4 ${isActive("/bitcoin-wallet") ? "text-primary-foreground" : "text-bitcoin"}`} />
-                      <span>Bitcoin Wallet</span>
+                      <span className="flex-1">Bitcoin Wallet</span>
+                      <ScopeBadge feature="bitcoinWallet" />
                     </Link>
                     <MobileNavLink to="/p2p" icon={ArrowLeftRight}>P2P Trading</MobileNavLink>
                     

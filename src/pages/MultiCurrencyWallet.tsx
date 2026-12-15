@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ScopeBadge } from "@/components/ScopeBadge";
 import { Link } from 'react-router';
 import Header from '@/components/Header';
 import { CurrencyWalletSkeleton } from "@/components/ui/skeletons";
@@ -82,7 +83,10 @@ const MultiCurrencyWallet = () => {
       <main className="flex-1 pt-6 pb-16 px-4 sm:px-6 max-w-[1200px] mx-auto w-full">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
           <div className="min-w-0">
-            <h1 className="text-greeting">Multi-currency wallets</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-greeting">Multi-currency wallets</h1>
+              <ScopeBadge feature="multiCurrency" />
+            </div>
             <p className="text-muted-foreground">
               Hold and manage balances in multiple currencies
               {selectedAccountId && <> · Viewing <span className="font-medium text-foreground">{selectedAccountName}</span></>}

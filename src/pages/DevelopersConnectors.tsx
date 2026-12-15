@@ -1,4 +1,5 @@
 import React from "react";
+import { ScopeBadge } from "@/components/ScopeBadge";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -98,8 +99,8 @@ export default function DevelopersConnectors() {
       <Header />
       <div className="bg-[#FEF3E2] dark:bg-background border-b border-[#CFD3D8]/70 dark:border-border">
         <div className="pt-10 pb-8 px-4 max-w-7xl mx-auto w-full">
-          <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
-            <Blocks className="h-7 w-7" /> Connectors &amp; SDKs
+          <h1 className="text-3xl font-bold mb-2 flex flex-wrap items-center gap-2">
+            <Blocks className="h-7 w-7" /> Connectors &amp; SDKs <ScopeBadge feature="connectors" />
           </h1>
           <p className="text-muted-foreground max-w-3xl">
             Ready-made plugins, an embed button and typed SDKs for the BMaGlass Pay
