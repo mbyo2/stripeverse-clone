@@ -1,9 +1,6 @@
-import { toUserFacingError } from "@/utils/userFacingError";
-import { resolveEdgeFunctionError } from "@/utils/edgeFunctionError";
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
 
 const billers = [
   { name: 'ZESCO', code: 'ZESCO', category: 'electricity', icon: '⚡' },
@@ -20,7 +17,6 @@ const billers = [
 
 export const useBillPayments = () => {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
   const payments = useQuery({
     queryKey: ['bill-payments', user?.id],
@@ -36,57 +32,10 @@ export const useBillPayments = () => {
     enabled: !!user,
   });
 
-  const payBill = useMutation({
-    mutationFn: async (bill: { biller_name: string; biller_code: string; category: string; account_number: string; amount: number }) => {
-      if (!user?.id) throw new Error("You must be signed in");
-      if (!bill.amount || bill.amount <= 0) throw new Error("Invalid bill amount");
-
-      const ref = `BILL-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-      const idempotencyKey = `bill-${user.id}-${Date.now()}`;
-
-      // 1. Debit the wallet FIRST, atomically, server-side.
-      //    The bill is only recorded as paid if the debit succeeds.
-      //    to_user_id is null: funds leave to the external biller.
-      const { data: transferData, error: transferError } = await supabase.functions.invoke("atomic-transfer", {
-        body: {
-          from_user_id: user.id,
-          to_user_id: null,
-          amount: bill.amount,
-          currency: "ZMW",
-          reference_type: "bill_payment",
-          reference_id: ref,
-          idempotency_key: idempotencyKey,
-          description: `${bill.biller_name} bill payment — account ${bill.account_number}`,
-          recipient_name: bill.biller_name,
-          payment_method: "wallet",
-        },
-      });
-
-      if (transferError) throw new Error(await resolveEdgeFunctionError(transferError, "Payment failed"));
-      if (transferData?.error) throw new Error(transferData.error);
-
-      // 2. Record the bill payment (funds already debited)
-      const { data, error } = await supabase
-        .from('bill_payments')
-        .insert({
-          user_id: user.id,
-          ...bill,
-          reference: ref,
-          status: 'completed',
-          paid_at: new Date().toISOString(),
-          // bill_payments has no transaction_id column live (phantom —
-          // the insert 400'd with PGRST204 after the wallet debit had
-          // already succeeded). The debit's id rides in metadata.
-          metadata: { transaction_id: transferData.transaction_id ?? null },
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => { toast.success('Bill paid successfully'); queryClient.invalidateQueries({ queryKey: ['bill-payments'] }); },
-    onError: (e: Error) => toast.error(toUserFacingError(e)),
-  });
-
-  return { payments, payBill, billers };
+  // NO pay mutation: there is no biller integration connected yet
+  // (Lenco bill-pay permission pending, probed 2026-12-15). The old
+  // payBill debited the wallet and recorded 'completed' without
+  // settling with any biller — removed so no code path can take
+  // money for a bill that is never paid. See docs/bill-pay-design.md.
+  return { payments, billers };
 };
