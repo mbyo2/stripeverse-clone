@@ -70,7 +70,7 @@ const AmlScreening = () => {
             AML Screening
           </h1>
           <p className="text-muted-foreground mt-1">
-            Anti-Money Laundering compliance checks — sanctions, PEP, and adverse media screening
+            Screening is not connected yet: no sanctions/PEP data provider is integrated, so no screening can be run and no result is shown. The history below only lists screenings recorded previously.
           </p>
         </div>
 
@@ -85,7 +85,7 @@ const AmlScreening = () => {
               <Card>
                 <CardHeader>
                   <CardTitle>Run AML Check</CardTitle>
-                  <CardDescription>Screen individuals against sanctions lists, PEP databases, and adverse media</CardDescription>
+                  <CardDescription>Not available yet — connect a licensed sanctions/PEP data provider to enable screening. Submitting this form runs no check.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
@@ -139,10 +139,10 @@ const AmlScreening = () => {
                 <CardContent className="space-y-4">
                   <div className="space-y-3">
                     {[
-                      { title: 'Sanctions Lists', desc: 'OFAC SDN, UN Security Council, EU Consolidated', icon: Shield },
-                      { title: 'PEP Database', desc: 'Heads of state, senior politicians, military officials', icon: User },
-                      { title: 'Adverse Media', desc: 'Negative news, fraud cases, financial crime reports', icon: AlertTriangle },
-                      { title: 'Global Coverage', desc: '200+ countries and territories', icon: Globe },
+                      { title: 'Sanctions Lists', desc: 'Planned — no provider connected, nothing is screened today', icon: Shield },
+                      { title: 'PEP Database', desc: 'Planned — no provider connected', icon: User },
+                      { title: 'Adverse Media', desc: 'Planned — no provider connected', icon: AlertTriangle },
+                      { title: 'Coverage', desc: 'None today — coverage will be stated by the provider once connected', icon: Globe },
                     ].map(item => (
                       <div key={item.title} className="flex items-start gap-3 p-3 rounded-lg bg-muted/30">
                         <item.icon className="h-5 w-5 text-primary mt-0.5 shrink-0" />
@@ -197,7 +197,7 @@ const AmlScreening = () => {
                 ) : (
                   <div className="text-center py-12 text-muted-foreground">
                     <Shield className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                    <p>No screenings yet. Run your first AML check above.</p>
+                    <p>No screenings recorded. Screening cannot be run until a provider is connected.</p>
                   </div>
                 )}
               </CardContent>

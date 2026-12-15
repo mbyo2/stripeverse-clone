@@ -513,6 +513,23 @@ serve(async (req) => {
       });
     }
 
+    // Anti-fake hard bar (2026-12-15): without a connected card
+    // issuer, the code below invented a card number locally and
+    // presented it as an active virtual card. Help copy admits such
+    // internal cards cannot be used for purchases anywhere, yet
+    // funding debited real wallet money into them. Refuse plainly
+    // until the issuer path above (MASTERCARD_ENV + provider
+    // 'mastercard') is the one issuing the card. No card is created
+    // and no money moves.
+    return new Response(
+      JSON.stringify({
+        success: false,
+        status: "not_configured",
+        error: "Virtual cards are not connected to a card issuer yet, so no card was created. A locally invented card number could not be used for purchases.",
+      }),
+      { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+
     // Generate card details
     const { data: cardNumberData, error: cardNumberError } = await supabaseClient
       .rpc('generate_card_number');

@@ -107,7 +107,7 @@ describe("send-path wiring: no caller discards the function body", () => {
     "../../src/components/TransferForm.tsx",
     "../../src/pages/QrPayments.tsx",
     "../../src/hooks/useBillPayments.ts",
-    "../../src/hooks/useBnpl.ts",
+    // useBnpl removed: BNPL payments refuse (anti-fake L) — no invoke left to wire.
     "../../src/hooks/useBulkPayments.ts",
     "../../src/hooks/useEscrow.ts",
     "../../src/hooks/useRefunds.ts",

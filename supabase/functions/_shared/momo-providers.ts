@@ -72,8 +72,19 @@ export interface ProviderAdapter {
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 
+// Anti-fake audit 2026-12-15: an unconfigured provider previously
+// returned an invented sandbox reference with status 'pending' in
+// production — a payment that looked in flight but could never
+// settle. Unconfigured now fails honestly; callers mark the intent
+// failed and no money moves. (Legacy -SBX- references still read as
+// pending in getStatus below so old rows never fake-complete.)
 function sandboxResult(prefix: string, reference: string): ProviderResult {
-  return { providerReference: `${prefix}-SBX-${reference}`, status: 'pending', sandbox: true };
+  return {
+    providerReference: `${prefix}-SBX-${reference}`,
+    status: 'failed',
+    sandbox: false,
+    failureReason: 'provider_not_configured',
+  };
 }
 
 const isSandboxReference = (ref: string) => /-SBX-/.test(ref);

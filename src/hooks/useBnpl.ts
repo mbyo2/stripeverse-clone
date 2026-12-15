@@ -1,5 +1,4 @@
 import { toUserFacingError } from "@/utils/userFacingError";
-import { resolveEdgeFunctionError } from "@/utils/edgeFunctionError";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -73,97 +72,33 @@ export const useBnpl = () => {
     0
   );
 
-  /** Pay the next installment now via the atomic money-movement function. */
+  /**
+   * Pay the next installment — REFUSED (anti-fake audit 2026-12-15).
+   * BNPL merchants are external and no merchant settlement rail is
+   * connected: the old path debited the user via a null-recipient
+   * atomic-transfer, credited nobody, and marked the installment
+   * paid. Until a real merchant payout rail exists, refuse plainly
+   * and take no money. atomic-transfer also refuses server-side.
+   */
   const payInstallment = useMutation({
-    mutationFn: async (plan: BnplPlan) => {
-      const nextNumber = plan.installments_paid + 1;
-      const idempotencyKey = `bnpl:${plan.id}:${nextNumber}`;
-
-      const { data, error } = await supabase.functions.invoke('atomic-transfer', {
-        body: {
-          from_user_id: user!.id,
-          to_user_id: null, // BNPL merchants are external
-          amount: Number(plan.installment_amount),
-          currency: plan.currency || 'ZMW',
-          reference_type: 'bnpl_installment',
-          reference_id: plan.id,
-          idempotency_key: idempotencyKey,
-          description: `BNPL installment ${nextNumber} of ${plan.installments_total} — ${plan.merchant_name || 'Purchase'}`,
-          recipient_name: plan.merchant_name || 'Merchant',
-          payment_method: 'wallet',
-        },
-      });
-      if (error) throw new Error(await resolveEdgeFunctionError(error, 'Payment failed'));
-      if (data?.error) throw new Error(data.error);
-
-      // Advance the plan
-      const done = nextNumber >= plan.installments_total;
-      const nextDate = new Date(plan.next_payment_date || new Date());
-      nextDate.setDate(nextDate.getDate() + 14); // Pay-in-4 cadence: every 2 weeks
-      const { error: planError } = await supabase
-        .from('bnpl_plans')
-        .update({
-          installments_paid: nextNumber,
-          next_payment_date: done ? null : nextDate.toISOString(),
-          status: done ? 'completed' : 'active',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', plan.id);
-      if (planError) throw planError;
-
-      // If auto-debit is on, push its next run forward so it doesn't
-      // double-pay the installment we just paid manually.
-      const schedule = autoDebitByPlan[plan.id];
-      if (schedule) {
-        const skipDate = new Date();
-        skipDate.setDate(skipDate.getDate() + 14);
-        await supabase
-          .from('scheduled_payments')
-          .update({
-            next_run_at: skipDate.toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', schedule.id);
-      }
-
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bnpl-plans'] });
-      queryClient.invalidateQueries({ queryKey: ['bnpl-autodebits'] });
-      toast.success('Installment paid');
+    mutationFn: async (_plan: BnplPlan) => {
+      throw new Error(
+        'Buy Now Pay Later merchant payments are not connected yet, so this installment cannot be paid through BMaGlass Pay. No money was taken.',
+      );
     },
     onError: (err: Error) => toast.error(toUserFacingError(err)),
   });
 
-  /** Enable auto-debit: creates a scheduled payment the runner collects. */
+  /**
+   * Enable auto-debit — REFUSED for the same reason: a schedule
+   * pointing at an external merchant cannot collect anything, and
+   * promising automatic collection would be a fake success.
+   */
   const enableAutoDebit = useMutation({
-    mutationFn: async (plan: BnplPlan) => {
-      const remaining = plan.installments_total - plan.installments_paid;
-      if (remaining <= 0) throw new Error('Plan is already fully paid');
-      const { data, error } = await supabase
-        .from('scheduled_payments')
-        .insert({
-          user_id: user!.id,
-          recipient_name: plan.merchant_name || 'BNPL Merchant',
-          amount: Number(plan.installment_amount),
-          currency: plan.currency || 'ZMW',
-          payment_method: 'wallet',
-          frequency: 'biweekly',
-          description: `Auto-debit: BNPL installment — ${plan.merchant_name || 'Purchase'}`,
-          next_run_at: plan.next_payment_date || new Date().toISOString(),
-          max_runs: remaining,
-          status: 'active',
-          metadata: { bnpl_plan_id: plan.id },
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bnpl-autodebits'] });
-      toast.success('Auto-debit enabled — installments will be collected automatically');
+    mutationFn: async (_plan: BnplPlan) => {
+      throw new Error(
+        'Auto-debit is not available for Buy Now Pay Later yet — merchant payments are not connected, so nothing would be collected. No schedule was created.',
+      );
     },
     onError: (err: Error) => toast.error(toUserFacingError(err)),
   });

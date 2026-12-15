@@ -58,7 +58,7 @@ const ScheduledPayments = () => {
   });
 
   const handleCreate = () => {
-    if (!form.recipient_name || !form.amount || !startDate) return;
+    if (!form.recipient_name || !form.recipient_account || !form.amount || !startDate) return;
 
     const input: CreateScheduledPaymentInput = {
       recipient_name: form.recipient_name,
@@ -103,7 +103,7 @@ const ScheduledPayments = () => {
             <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create Scheduled Payment</DialogTitle>
-                <DialogDescription>Set up an automatic recurring payment</DialogDescription>
+                <DialogDescription>Scheduled payments pay another BMaGlass account (by email or phone number) from your wallet. External bank payments are not connected yet — a schedule without a BMaGlass recipient will not be paid and no money will be taken.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4 mt-4">
                 <div className="space-y-2">
@@ -111,13 +111,9 @@ const ScheduledPayments = () => {
                   <Input value={form.recipient_name} onChange={(e) => setForm({ ...form, recipient_name: e.target.value })} placeholder="John Doe" />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Account Number</Label>
-                    <Input value={form.recipient_account} onChange={(e) => setForm({ ...form, recipient_account: e.target.value })} placeholder="Optional" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Bank</Label>
-                    <Input value={form.recipient_bank} onChange={(e) => setForm({ ...form, recipient_bank: e.target.value })} placeholder="Optional" />
+                  <div className="space-y-2 col-span-2">
+                    <Label>Recipient BMaGlass email or phone *</Label>
+                    <Input value={form.recipient_account} onChange={(e) => setForm({ ...form, recipient_account: e.target.value })} placeholder="name@example.com or 097…" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">

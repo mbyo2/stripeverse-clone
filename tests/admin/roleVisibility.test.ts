@@ -484,9 +484,8 @@ describe("super_admin additive — never sees less than an admin", () => {
   });
 
   it("security settings cards admit super_admin alongside admin", () => {
-    expect(read("../../src/components/SecurityStatus.tsx")).toContain(
-      "hasRole('admin') || hasRole('super_admin')",
-    );
+    // SecurityStatus (hardcoded stale "fixes applied" claims) was
+    // removed in the anti-fake audit 2026-12-15.
     expect(read("../../src/components/security/EnhancedSecuritySettings.tsx")).toContain(
       "hasRole('admin') || hasRole('super_admin')",
     );

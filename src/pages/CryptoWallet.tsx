@@ -26,6 +26,12 @@ const CryptoWallet = () => {
             native-token payouts. BMaGlass Pay never holds these funds or your keys — you sign
             every send in your own wallet.
           </p>
+          <p className="text-sm text-muted-foreground">
+            Risk: USDT is issued by Tether, not BMaGlass Pay. Tether can freeze USDT at
+            an address and USDT can lose its US-dollar peg; we cannot unfreeze funds or
+            guarantee redemption. Crypto sends are irreversible and sending on the wrong
+            network can lose funds permanently. Balances here are not insured deposits.
+          </p>
         </header>
 
         <WalletConnectStatus />

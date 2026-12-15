@@ -128,6 +128,22 @@ serve(async (req) => {
       throw new Error("Cannot transfer to yourself");
     }
 
+    // Anti-fake hard bar (2026-12-15): a null recipient debits the
+    // sender and credits NOBODY in execute_atomic_transfer (the mark
+    // is destroyed). That is only legitimate for escrow_hold, where
+    // escrow-settle later credits the seller or refunds the buyer
+    // against the hold ledger entry. Every other reference type must
+    // name a real BMaGlass recipient: bill_payment (no biller
+    // integration), bnpl_installment (no merchant settlement rail)
+    // and bulk_payment to an external bank account (no disbursement
+    // rail) previously debited users into the void and reported
+    // success. Refuse before any money moves.
+    if (!to_user_id && reference_type !== "escrow_hold") {
+      throw new Error(
+        "This payment has no BMaGlass recipient and no external settlement rail is connected, so it cannot be paid. No money was taken.",
+      );
+    }
+
     // ── Execute atomically via Postgres function (row locking inside) ──
     // Dedicated service-role client — deliberately NOT the request-scoped
     // one above: that one forwards the caller's Authorization header,
@@ -247,6 +263,7 @@ serve(async (req) => {
       "Cannot transfer to yourself",
       "to_user_id required",
       "Amount exceeds the limit",
+      "This payment has no BMaGlass recipient and no external settlement rail is connected, so it cannot be paid. No money was taken.",
     ]);
     return new Response(JSON.stringify({ error: message }), {
       status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
