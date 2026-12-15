@@ -4,6 +4,9 @@ import { LinkAddressCard } from "@/components/web3/LinkAddressCard";
 import { WalletConnectStatus } from "@/components/web3/WalletConnectStatus";
 import { LinkedAddressList } from "@/components/web3/LinkedAddressList";
 import { BalancesCard } from "@/components/web3/BalancesCard";
+import { UsdtWalletCard } from "@/components/web3/UsdtWalletCard";
+import { TronUsdtCard } from "@/components/web3/TronUsdtCard";
+import { ConvertQuoteCard } from "@/components/web3/ConvertQuoteCard";
 import { RequestPayoutForm } from "@/components/web3/RequestPayoutForm";
 import { PayoutHistoryTable } from "@/components/web3/PayoutHistoryTable";
 
@@ -17,11 +20,21 @@ const CryptoWallet = () => {
         <header className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Crypto Wallet</h1>
           <p className="text-sm text-muted-foreground">
-            Connect an EVM wallet to receive USDC and native-token payouts on Ethereum, Base, Polygon, Arbitrum, or Sepolia.
+            Your external wallet, non-custodial: USDT (USD) across Ethereum, Base, Polygon,
+            Arbitrum and BNB Smart Chain, Tron TRC-20 watch &amp; receive, plus USDC and
+            native-token payouts. BMaGlass Pay never holds these funds or your keys — you sign
+            every send in your own wallet.
           </p>
         </header>
 
         <WalletConnectStatus />
+
+        <UsdtWalletCard />
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <ConvertQuoteCard />
+          <TronUsdtCard />
+        </div>
 
         <div className="grid gap-6 md:grid-cols-2">
           <LinkAddressCard onLinked={bump} />
