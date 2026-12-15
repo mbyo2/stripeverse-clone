@@ -306,6 +306,8 @@ const AnimatedRoutes = () => {
         <Route path="/card/new" element={<ProtectedPage><FeatureRouteGate feature="virtualCards" hiddenFallback={<VirtualCardNew />}><VirtualCardNew /></FeatureRouteGate></ProtectedPage>} />
         {/* Natural card URLs (what people type and what older links
             may still carry) — the canonical create page is /card/new. */}
+        <Route path="/crypto-wallet" element={<Navigate to="/wallet/crypto" replace />} />
+        <Route path="/usdt" element={<Navigate to="/bitcoin-wallet" replace />} />
         <Route path="/cards" element={<Navigate to="/card/new" replace />} />
         <Route path="/virtual-cards" element={<Navigate to="/card/new" replace />} />
         <Route path="/card/:id" element={<ProtectedPage><FeatureRouteGate feature="virtualCards" dataCheck={ownsVirtualCard}><VirtualCardDetails /></FeatureRouteGate></ProtectedPage>} />

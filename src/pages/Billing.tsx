@@ -16,7 +16,7 @@ const FEES: Array<{ name: string; fee: string }> = [
   { name: "Send money", fee: "2.5%" },
   { name: "Transfer between accounts", fee: "1.5%" },
   { name: "P2P trades", fee: "0.5%" },
-  { name: "Buy or sell Bitcoin instantly", fee: "1.5%" },
+  { name: "Sell Bitcoin instantly", fee: "1.5%" },
   { name: "Payment links (when paid)", fee: "2.5%" },
   { name: "PayPal payments (when received)", fee: "1%" },
   { name: "Fund a virtual card (limited release)", fee: "1% (minimum K2)" },
