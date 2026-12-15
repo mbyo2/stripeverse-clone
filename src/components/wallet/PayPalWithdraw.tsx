@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Info, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import { usePlatformSettings } from "@/hooks/useSubaccounts";
 import { useToast } from "@/hooks/use-toast";
 import { invalidateMoneyState } from "@/utils/moneyFreshness";
@@ -76,6 +77,7 @@ async function functionErrorMessage(error: any, data: any): Promise<string> {
 const PayPalWithdraw = ({ wallet }: { wallet: WalletLike | null }) => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { formatConverted, currency: displayCurrency } = useCurrency();
   const queryClient = useQueryClient();
   const { data: settings } = usePlatformSettings();
   const feePercent = Number(
@@ -328,6 +330,9 @@ const PayPalWithdraw = ({ wallet }: { wallet: WalletLike | null }) => {
         {availableToWithdraw !== undefined && (
           <p className="text-xs text-muted-foreground text-center">
             Available to withdraw to PayPal: {availableToWithdraw.toFixed(2)} {currency}
+            {displayCurrency !== currency && (
+              <> (≈ {formatConverted(availableToWithdraw, currency)})</>
+            )}
           </p>
         )}
       </div>

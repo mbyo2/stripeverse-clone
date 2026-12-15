@@ -28,7 +28,7 @@ const COLORS = ['#0066F5', '#002991', '#F7931A', '#198653', '#5C6B7F', '#529AFF'
 const SpendingInsights = () => {
   const { user } = useAuth();
   const { goals, budgets, goalsLoading, createGoal, addToGoal } = useBudgetGoals();
-  const { formatAmount, formatInCurrency } = useCurrency();
+  const { formatInCurrency, formatConverted } = useCurrency();
   const [showGoalDialog, setShowGoalDialog] = useState(false);
   const [goalName, setGoalName] = useState('');
   const [goalTarget, setGoalTarget] = useState('');
@@ -126,7 +126,7 @@ const SpendingInsights = () => {
                 <div className="p-2 rounded-lg bg-primary/10"><Wallet className="h-5 w-5 text-primary" /></div>
                 <div>
                   <p className="text-xs text-muted-foreground">This Month</p>
-                  <p className="text-xl font-bold">{formatInCurrency(stats?.monthly_amount || 0, 'ZMW')}</p>
+                  <p className="text-xl font-bold">{formatConverted(stats?.monthly_amount || 0, 'ZMW')}</p>
                 </div>
               </div>
             </CardContent>

@@ -38,9 +38,15 @@ describe("switcher is display-only and preference-persistent", () => {
     expect(ctx).toContain("addEventListener('storage'");
   });
 
-  it("the currency context never reaches the database (switching cannot touch balances, ledger rows or quotes)", () => {
-    expect(ctx).not.toContain("supabase");
-    expect(ctx).not.toContain("fetch(");
+  it("the currency context only READs exchange_rates (switching cannot touch balances, ledger rows or quotes)", () => {
+    // 2026-12-15: the selector converts balances for display from
+    // exchange_rates (read-only SELECT + localStorage cache). It
+    // still never writes money state.
+    expect(ctx).toContain(".from('exchange_rates')");
+    expect(ctx).not.toContain(".insert(");
+    expect(ctx).not.toContain(".update(");
+    expect(ctx).not.toContain(".delete(");
+    expect(ctx).not.toContain(".rpc(");
   });
 
   it("the provider wraps the whole app, so the preference is honoured on every page", () => {
@@ -83,12 +89,14 @@ describe("round-trip identity: switching can never create, destroy or relabel va
 
 describe("no mixed-unit rendering on the main money surfaces", () => {
   const cases: Array<[string, RegExp]> = [
-    ["src/components/wallet/WalletBalance.tsx", /formatInCurrency\(wallet\?\.balance \|\| 0, wallet\?\.currency/],
-    ["src/pages/Dashboard.tsx", /formatInCurrency\(dashboardStats\?\.totalBalance \|\| 0, 'ZMW'\)/],
-    ["src/pages/Dashboard.tsx", /formatInCurrency\(group\.totalZMW, 'ZMW'\)/],
+    // Balance headlines CONVERT from the stored base currency
+    // (2026-12-15); the native figure rides as the secondary line.
+    ["src/components/wallet/WalletBalance.tsx", /<ConvertedAmount[\s\S]*?amount=\{wallet\?\.balance \|\| 0\}[\s\S]*?baseCurrency=\{wallet\?\.currency/],
+    ["src/pages/Dashboard.tsx", /<ConvertedAmount amount=\{dashboardStats\?\.totalBalance \|\| 0\} baseCurrency="ZMW" \/>/],
+    ["src/pages/Dashboard.tsx", /groupTotalDisplay\(group\)/],
     ["src/components/wallet/TransactionManager.tsx", /formatInCurrency\(transaction\.amount, transaction\.currency\)/],
     ["src/components/wallet/OptimizedTransactionList.tsx", /formatInCurrency\(transaction\.amount, transaction\.currency\)/],
-    ["src/components/wallet/VirtualCardList.tsx", /formatInCurrency\(card\.balance, card\.currency\)/],
+    ["src/components/wallet/VirtualCardList.tsx", /<ConvertedAmount amount=\{card\.balance\} baseCurrency=\{card\.currency\} \/>/],
     ["src/pages/AdminTransactions.tsx", /formatInCurrency\(t\.amount, t\.currency\)/],
     ["src/pages/RequestMoney.tsx", /formatInCurrency\(request\.amount, request\.currency\)/],
     ["src/pages/Business.tsx", /formatInCurrency\(tx\.amount, tx\.currency\)/],
@@ -101,12 +109,15 @@ describe("no mixed-unit rendering on the main money surfaces", () => {
     });
   }
 
-  it("transaction rows that predate formatInCurrency still pass their own currency as the override", () => {
+  it("transaction rows render native in their own currency code", () => {
+    // formatAmount(amount, toSupportedCurrency(code)) relabelled
+    // unsupported codes with the display symbol (override undefined);
+    // formatInCurrency keeps the row's own code.
     expect(read("src/components/wallet/TransactionHistory.tsx")).toContain(
-      "formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))",
+      "formatInCurrency(transaction.amount, transaction.currency)",
     );
     expect(read("src/components/TransactionReceipt.tsx")).toContain(
-      "formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))",
+      "formatInCurrency(transaction.amount, transaction.currency)",
     );
   });
 
@@ -147,12 +158,12 @@ describe("no cross-currency sums remain in aggregations", () => {
     expect(mig).toContain("currency = 'ZMW'");
   });
 
-  it("dashboard monthly figure is labelled ZMW (its RPC is ZMW-scoped)", () => {
+  it("dashboard monthly figure converts from its ZMW-scoped RPC base", () => {
     expect(read("src/pages/Dashboard.tsx")).toContain(
-      "formatInCurrency(dashboardStats?.monthlyAmount || 0, 'ZMW')",
+      "formatConverted(dashboardStats?.monthlyAmount || 0, 'ZMW')",
     );
     expect(read("src/pages/SpendingInsights.tsx")).toContain(
-      "formatInCurrency(stats?.monthly_amount || 0, 'ZMW')",
+      "formatConverted(stats?.monthly_amount || 0, 'ZMW')",
     );
   });
 });

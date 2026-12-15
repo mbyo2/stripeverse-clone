@@ -15,6 +15,8 @@ import { useMultiCurrencyWallets, useCreateWallet, useConvertCurrency, useConver
 import { useFeatureVisibility, useHasReceivingAccounts } from "@/hooks/useFeatureVisibility";
 import { useAccount } from '@/contexts/AccountContext';
 import { resolveExchangeRate } from '@/utils/exchangeRates';
+import { useCurrency } from '@/contexts/CurrencyContext';
+import ConvertedAmount from '@/components/ConvertedAmount';
 import { format } from 'date-fns';
 
 const CURRENCIES = [
@@ -40,6 +42,20 @@ const MultiCurrencyWallet = () => {
   const showReceivingAccounts =
     canSee('receivingAccounts') || hasReceivingAccounts === true;
   const { data: exchangeRates } = useExchangeRates();
+  const { currency: displayCurrency, convertAmount, formatInCurrency } = useCurrency();
+  // All-wallets total in the display currency: each wallet converted
+  // at the current rate, then summed. Null when any wallet has no
+  // known rate — a mixed-unit sum is never shown.
+  const totalDisplay = (() => {
+    if (!wallets?.length) return null;
+    let total = 0;
+    for (const w of wallets) {
+      const converted = convertAmount(Number(w.balance) || 0, w.currency);
+      if (converted === null) return null;
+      total += converted;
+    }
+    return total;
+  })();
   const [addOpen, setAddOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [newCurrency, setNewCurrency] = useState('');
@@ -85,6 +101,7 @@ const MultiCurrencyWallet = () => {
             <h1 className="text-greeting">Multi-currency wallets</h1>
             <p className="text-muted-foreground">
               Hold and manage balances in multiple currencies
+              {totalDisplay !== null && <> · Total {formatInCurrency(totalDisplay, displayCurrency)}</>}
               {selectedAccountId && <> · Viewing <span className="font-medium text-foreground">{selectedAccountName}</span></>}
             </p>
           </div>
@@ -183,7 +200,9 @@ const MultiCurrencyWallet = () => {
                       </div>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-3xl font-bold mb-2">{Number(w.balance).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                      <p className="text-3xl font-bold mb-2">
+                        <ConvertedAmount amount={Number(w.balance) || 0} baseCurrency={w.currency} />
+                      </p>
                       <Badge variant={w.status === 'active' ? 'default' : 'secondary'}>{w.status}</Badge>
                     </CardContent>
                   </Card>

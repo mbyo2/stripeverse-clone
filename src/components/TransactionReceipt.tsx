@@ -2,7 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Receipt, Download, Printer } from "lucide-react";
-import { useCurrency, toSupportedCurrency } from "@/contexts/CurrencyContext";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import { format } from "date-fns";
 import { useRef } from "react";
 import { escapeHtml } from "@/utils/p2pUi";
@@ -27,7 +27,7 @@ interface TransactionReceiptProps {
 }
 
 const TransactionReceipt = ({ transaction, trigger }: TransactionReceiptProps) => {
-  const { formatAmount } = useCurrency();
+  const { formatInCurrency } = useCurrency();
   const receiptRef = useRef<HTMLDivElement>(null);
 
   const handlePrint = () => {
@@ -39,7 +39,7 @@ const TransactionReceipt = ({ transaction, trigger }: TransactionReceiptProps) =
     // category and payment_method are cross-user data (a payer names a
     // recipient; the recipient prints the receipt), so they are data,
     // never markup. Amounts are app-formatted numbers, escaped too.
-    const total = `${transaction.direction === 'outgoing' ? '-' : '+'}${formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))}`;
+    const total = `${transaction.direction === 'outgoing' ? '-' : '+'}${formatInCurrency(transaction.amount, transaction.currency)}`;
     win.document.write(`
       <html><head><title>Receipt</title>
       <style>
@@ -59,7 +59,7 @@ const TransactionReceipt = ({ transaction, trigger }: TransactionReceiptProps) =
         <div class="row"><span class="label">Recipient</span><span class="value">${escapeHtml(transaction.recipient_name || 'N/A')}</span></div>
         <div class="row"><span class="label">Date</span><span class="value">${escapeHtml(format(new Date(transaction.created_at), 'MMM d, yyyy HH:mm'))}</span></div>
         ${transaction.reference ? `<div class="row"><span class="label">Reference</span><span class="value">${escapeHtml(transaction.reference)}</span></div>` : ''}
-        ${transaction.fee_amount ? `<div class="row"><span class="label">Fee</span><span class="value">${escapeHtml(formatAmount(transaction.fee_amount, toSupportedCurrency(transaction.currency)))}</span></div>` : ''}
+        ${transaction.fee_amount ? `<div class="row"><span class="label">Fee</span><span class="value">${escapeHtml(formatInCurrency(transaction.fee_amount, transaction.currency))}</span></div>` : ''}
         ${transaction.category ? `<div class="row"><span class="label">Category</span><span class="value">${escapeHtml(transaction.category)}</span></div>` : ''}
         ${transaction.payment_method ? `<div class="row"><span class="label">Method</span><span class="value">${escapeHtml(transaction.payment_method)}</span></div>` : ''}
         <div class="row"><span class="label">ID</span><span class="value" style="font-family:monospace;font-size:11px">${escapeHtml((transaction.uuid_id || transaction.id || '').substring(0, 12))}...</span></div>
@@ -89,7 +89,7 @@ const TransactionReceipt = ({ transaction, trigger }: TransactionReceiptProps) =
           <div className="text-center py-4">
             <p className="text-3xl font-bold">
               {transaction.direction === "outgoing" ? "-" : "+"}
-              {formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))}
+              {formatInCurrency(transaction.amount, transaction.currency)}
             </p>
             <p className="text-sm text-muted-foreground mt-1 capitalize">{transaction.status}</p>
           </div>
@@ -99,7 +99,7 @@ const TransactionReceipt = ({ transaction, trigger }: TransactionReceiptProps) =
               ["Recipient", transaction.recipient_name],
               ["Date", format(new Date(transaction.created_at), "MMM d, yyyy HH:mm")],
               ["Reference", transaction.reference],
-              ["Fee", transaction.fee_amount ? formatAmount(transaction.fee_amount, toSupportedCurrency(transaction.currency)) : null],
+              ["Fee", transaction.fee_amount ? formatInCurrency(transaction.fee_amount, transaction.currency) : null],
               ["Category", transaction.category],
               ["Method", transaction.payment_method],
               ["ID", (transaction.uuid_id || transaction.id || "").substring(0, 12) + "..."],

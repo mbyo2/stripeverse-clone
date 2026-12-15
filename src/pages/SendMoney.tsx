@@ -41,7 +41,7 @@ const SendMoney = () => {
   const { providerVisible, adminTier } = useFeatureVisibility();
   const { wallet } = useWallet();
   const invalidateMoney = useInvalidateMoneyState();
-  const { formatAmount, formatInCurrency } = useCurrency();
+  const { formatInCurrency, formatConverted, currency: displayCurrency } = useCurrency();
   const navigate = useNavigate();
 
   // Send fee: 2.5% of the amount at launch (CEO decision, 2026-10-22),
@@ -294,6 +294,9 @@ const SendMoney = () => {
                     {wallet && (
                       <p className="text-sm text-muted-foreground">
                         Available balance: {formatInCurrency(wallet.balance, wallet.currency || 'ZMW')}
+                        {displayCurrency !== (wallet.currency || 'ZMW') && (
+                          <> (≈ {formatConverted(wallet.balance, wallet.currency || 'ZMW')})</>
+                        )}
                       </p>
                     )}
                   </div>
