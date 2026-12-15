@@ -1,4 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
+import { ScopeBadge } from "@/components/ScopeBadge";
 import { CreditCard } from "lucide-react";
 
 /**
@@ -21,6 +22,9 @@ const VirtualCardsComingSoon = () => {
         <h2 className="text-xl font-display font-semibold mb-2">
           Virtual Cards are coming soon
         </h2>
+        <div className="mb-3 flex justify-center">
+          <ScopeBadge feature="virtualCards" />
+        </div>
         <p className="text-muted-foreground max-w-md mx-auto">
           We're building virtual cards on the Mastercard developer
           platform. Until that integration is complete and fully tested,

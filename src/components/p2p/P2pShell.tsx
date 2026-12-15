@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { ScopeBadge, ScopeNotice } from "@/components/ScopeBadge";
 import { Link, useLocation } from "react-router";
 import Header from "@/components/Header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -44,9 +45,13 @@ export default function P2pShell({
       <Header />
       <main className="flex-1 pt-6 pb-16 px-4 sm:px-6 max-w-[1200px] mx-auto w-full">
         <div className="mb-6">
-          <h1 className="text-greeting text-foreground">
-            {title}
-          </h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-greeting text-foreground">
+              {title}
+            </h1>
+            <ScopeBadge feature="p2p" />
+          </div>
+          <ScopeNotice feature="p2p" className="mt-2" />
           {subtitle && (
             <p className="text-[13px] text-muted-foreground mt-1">{subtitle}</p>
           )}

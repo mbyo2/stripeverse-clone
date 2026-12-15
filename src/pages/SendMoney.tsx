@@ -1,4 +1,5 @@
 import { toUserFacingError } from "@/utils/userFacingError";
+import { ScopeBadge, ScopeNotice } from "@/components/ScopeBadge";
 
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -235,7 +236,11 @@ const SendMoney = () => {
       <Header />
       <main className="flex-1 pt-6 pb-16 px-4 sm:px-6 max-w-[1200px] mx-auto w-full">
         <div className="max-w-md mx-auto">
-          <h1 className="text-greeting mb-6">Send Money</h1>
+          <div className="flex flex-wrap items-center gap-3 mb-2">
+            <h1 className="text-greeting">Send Money</h1>
+            <ScopeBadge feature="sendMoney" />
+          </div>
+          <ScopeNotice feature="sendMoney" className="mb-6" />
 
           <Card>
             <CardHeader>

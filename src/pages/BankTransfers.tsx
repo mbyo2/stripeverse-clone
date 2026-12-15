@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ScopeBadge } from "@/components/ScopeBadge";
 import Header from '@/components/Header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -44,7 +45,10 @@ const BankTransfers = () => {
       <main className="flex-1 pt-6 pb-16 px-4 sm:px-6 max-w-[1200px] mx-auto w-full">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-greeting">Bank transfers</h1>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-greeting">Bank transfers</h1>
+              <ScopeBadge feature="bankTransfers" />
+            </div>
             <p className="text-muted-foreground">Save bank accounts for future use. Bank transfers are not live yet — transfers cannot be sent and no money will be taken.</p>
           </div>
           <div className="flex gap-2">

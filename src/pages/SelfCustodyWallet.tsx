@@ -1,4 +1,5 @@
 import { toUserFacingError } from "@/utils/userFacingError";
+import { ScopeBadge } from "@/components/ScopeBadge";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import Header from "@/components/Header";
@@ -1356,6 +1357,7 @@ function SelfCustodyWallet() {
           </Button>
           <h1 className="text-greeting">Bitcoin wallet</h1>
           <Badge variant="outline" className="border-warning/60 text-warning">Self-custody</Badge>
+          <ScopeBadge feature="selfCustodyWallet" />
         </div>
 
         <div className="flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 mb-6 text-sm">

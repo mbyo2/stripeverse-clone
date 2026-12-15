@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ScopeBadge } from "@/components/ScopeBadge";
 import Header from '@/components/Header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -295,6 +296,7 @@ export default function BitcoinPos() {
         <div className="flex items-center gap-3 mb-2">
           <Store className="h-7 w-7 text-primary" />
           <h1 className="text-2xl font-bold text-foreground">Bitcoin POS — Data Bridge</h1>
+          <ScopeBadge feature="bitcoinPos" />
         </div>
         <p className="text-muted-foreground max-w-3xl mb-8">
           Take Bitcoin at your till and let your own systems do the books. Create a request here,
