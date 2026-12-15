@@ -23,6 +23,7 @@ import { recordSecurityEvent } from "@/lib/securityEvents";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePlatformSettings } from "@/hooks/useSubaccounts";
 import { computePaymentLinkBreakdown, type FeePayer } from "@/utils/splitPayments";
+import { resolveSignedUrl } from "@/utils/storageUrls";
 
 const Settings = () => {
   const { user, signOut } = useAuth();
@@ -97,7 +98,8 @@ const Settings = () => {
             first_name: profileRes.data.first_name || '',
             last_name: profileRes.data.last_name || '',
             phone: profileRes.data.phone || '',
-            avatar_url: profileRes.data.avatar_url || '',
+            // Private bucket: display via signed URL (see storageUrls).
+            avatar_url: (await resolveSignedUrl('avatars', profileRes.data.avatar_url)) || '',
           });
           setFeePayerDefault(profileRes.data.payment_link_fee_payer === 'buyer' ? 'buyer' : 'seller');
         }
@@ -243,20 +245,18 @@ const Settings = () => {
 
       if (uploadError) throw uploadError;
 
-      const { data: urlData } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(filePath);
-
-      const avatarUrl = urlData.publicUrl;
-
+      // avatars is private: store the object PATH, never a public
+      // URL (those are dead links). Display resolves a signed URL.
       const { error: updateError } = await supabase
         .from('profiles')
-        .update({ avatar_url: avatarUrl })
+        .update({ avatar_url: filePath })
         .eq('id', user.id);
 
       if (updateError) throw updateError;
 
-      setProfile(prev => ({ ...prev, avatar_url: avatarUrl }));
+      const signedUrl = await resolveSignedUrl('avatars', filePath);
+      setProfile(prev => ({ ...prev, avatar_url: signedUrl || '' }));
+      queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
       toast({ title: "Avatar Updated", description: "Your profile photo has been updated." });
     } catch (error: any) {
       toast({ title: "Upload Failed", description: toUserFacingError(error), variant: "destructive" });

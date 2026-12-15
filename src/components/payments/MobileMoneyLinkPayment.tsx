@@ -96,7 +96,8 @@ export default function MobileMoneyLinkPayment({
       if (error || !data?.success) return; // transient — keep waiting
       if (data.status === "successful") {
         stopPolling();
-        // Best-effort receipt, like the wallet path.
+        // Best-effort receipt request, like the wallet path.
+        // Email receipts are not configured yet (not_configured).
         if (email && data.transaction_id) {
           await supabase.functions
             .invoke("send-receipt", {

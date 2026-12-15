@@ -1,8 +1,16 @@
-import { useState, useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
+// Subscriptions were removed entirely (CEO decision 2026-10-26):
+// every account is the same account, charged only a percentage fee
+// when it transacts. This hook used to invoke the check-subscription
+// edge function (which created subscriber rows) and read tier
+// limits; defect wave J (2026-12-15) removed those calls. What
+// remains is the usage-limit check other code still reads, plus
+// honest constants for the legacy return shape: there is no tier,
+// so hasFeatureAccess never gates on one. Role-based feature
+// access lives in RoleContext.
 export interface SubscriptionData {
   subscription_tier: string;
   subscription_status: string;
@@ -27,124 +35,57 @@ export interface TierLimits {
   features: string[];
 }
 
+const NO_SUBSCRIPTION: SubscriptionData = {
+  subscription_tier: 'none',
+  subscription_status: 'none',
+  subscription_end: null,
+  auto_renewal: false,
+};
+
 export const useSubscription = () => {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
-  // Fetch subscription data
-  const { data: subscription, isLoading: subscriptionLoading } = useQuery({
-    queryKey: ['subscription', user?.id],
-    queryFn: async () => {
-      if (!user?.id) throw new Error('User not authenticated');
-      
-      const { data, error } = await supabase.functions.invoke('check-subscription');
-      
-      if (error) throw error;
-      return data as SubscriptionData;
+  const checkUsageLimit = useCallback(
+    async (limitType: string, amount: number = 1): Promise<boolean> => {
+      if (!user?.id) return false;
+      try {
+        const { data, error } = await supabase.rpc('check_usage_limit', {
+          p_user_id: user.id,
+          p_limit_type: limitType,
+          p_amount: amount,
+        });
+        if (error) throw error;
+        return data;
+      } catch (error) {
+        console.error('Error checking usage limit:', error);
+        return false;
+      }
     },
-    enabled: !!user?.id,
-    refetchInterval: 60000, // Refetch every minute
-  });
+    [user?.id],
+  );
 
-  // Fetch usage data
-  const { data: usage, isLoading: usageLoading } = useQuery({
-    queryKey: ['usage', user?.id],
-    queryFn: async () => {
-      if (!user?.id) throw new Error('User not authenticated');
-      
-      const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM format
-      
-      const { data, error } = await supabase
-        .from('subscription_usage')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('month_year', currentMonth)
-        .single();
-      
-      if (error && error.code !== 'PGRST116') throw error; // Ignore "not found" errors
-      
-      return data || {
-        transactions_count: 0,
-        transactions_amount: 0,
-        cards_created: 0,
-        api_calls: 0,
-        month_year: currentMonth
-      };
-    },
-    enabled: !!user?.id,
-  });
+  // No tiers exist, so there are no tier limits to return and no
+  // feature is tier-gated.
+  const getCurrentTierLimits = useCallback((): TierLimits | null => null, []);
+  const hasFeatureAccess = useCallback(
+    (_feature: string): boolean => !!user?.id,
+    [user?.id],
+  );
+  const refreshSubscription = useCallback(() => {}, []);
 
-  // Fetch tier limits
-  const { data: tierLimits } = useQuery({
-    queryKey: ['tier-limits'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('tier_limits')
-        .select('*');
-      
-      if (error) throw error;
-      
-      const limitsMap: Record<string, TierLimits> = {};
-      data.forEach(limit => {
-        limitsMap[limit.tier] = {
-          ...limit,
-          features: Array.isArray(limit.features) ? limit.features as string[] : []
-        };
-      });
-      
-      return limitsMap;
-    },
-  });
-
-  // NOTE: subscription checkout + plan management no longer run
-  // through Stripe. The create-checkout / customer-portal functions
-  // were removed (subscription-billing migration to PayPal, CEO
-  // decision 2026-10-26); subscribing happens on the Pricing page
-  // through the PayPal subscription flow (paypal-checkout).
-
-  // Check usage limits
-  const checkUsageLimit = async (limitType: string, amount: number = 1): Promise<boolean> => {
-    if (!user?.id) return false;
-    
-    try {
-      const { data, error } = await supabase.rpc('check_usage_limit', {
-        p_user_id: user.id,
-        p_limit_type: limitType,
-        p_amount: amount
-      });
-      
-      if (error) throw error;
-      return data;
-    } catch (error) {
-      console.error('Error checking usage limit:', error);
-      return false;
-    }
-  };
-
-  // Get current tier limits
-  const getCurrentTierLimits = (): TierLimits | null => {
-    if (!subscription || !tierLimits) return null;
-    return tierLimits[subscription.subscription_tier] || null;
-  };
-
-  // Check if user has feature access
-  const hasFeatureAccess = (feature: string): boolean => {
-    const currentTier = getCurrentTierLimits();
-    if (!currentTier) return false;
-    return currentTier.features.includes(feature);
-  };
-
-  // Refresh subscription data
-  const refreshSubscription = () => {
-    queryClient.invalidateQueries({ queryKey: ['subscription'] });
-    queryClient.invalidateQueries({ queryKey: ['usage'] });
+  const usage: UsageData = {
+    transactions_count: 0,
+    transactions_amount: 0,
+    cards_created: 0,
+    api_calls: 0,
+    month_year: new Date().toISOString().slice(0, 7),
   };
 
   return {
-    subscription,
+    subscription: NO_SUBSCRIPTION,
     usage,
-    tierLimits,
-    isLoading: subscriptionLoading || usageLoading,
+    tierLimits: null as Record<string, TierLimits> | null,
+    isLoading: false,
     checkUsageLimit,
     getCurrentTierLimits,
     hasFeatureAccess,

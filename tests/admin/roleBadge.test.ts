@@ -104,9 +104,9 @@ describe("RoleBadge wiring — delegates to the shared model", () => {
     expect(badgeBlock).toContain("bg-gray-600 text-white");
   });
 
-  it("the tier badge beside it is untouched", () => {
-    expect(badgeBlock).toContain("getTierName()");
-    expect(badgeBlock).toContain("Your subscription tier");
+  it("no subscription tier badge beside it (wave J: tiers removed)", () => {
+    expect(badgeBlock).not.toContain("getTierName()");
+    expect(badgeBlock).not.toContain("Your subscription tier");
     expect(badgeBlock).toContain("Your account role");
   });
 });

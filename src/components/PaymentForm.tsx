@@ -143,7 +143,7 @@ const PaymentForm = ({ amount, onSuccess, onCancel }: PaymentFormProps) => {
           </div>
           <p className="mb-4 text-lg font-medium">Thank you for your payment!</p>
           <p className="text-muted-foreground">
-            A confirmation has been sent to your email address.
+            Email confirmations aren't available yet, so no email has been sent — keep your payment reference for your records.
           </p>
           
           {onCancel && (

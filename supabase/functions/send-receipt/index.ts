@@ -87,26 +87,18 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Build receipt HTML
-    const receiptHtml = generateReceiptHtml(transaction, type);
-
-    // Log the receipt notification
-    const { error: notifError } = await supabase
-      .from('notifications')
-      .insert({
-        user_id: transaction.user_id,
-        title: `Receipt sent for ${type}`,
-        message: `A ${type} receipt for ${transaction.currency} ${transaction.amount} has been sent to ${recipient_email}`,
-        type: 'transaction',
-      });
-
-    // In production, integrate with email provider (SendGrid, Postmark, etc.)
-    // For now, store the receipt data and create notification
-    console.log(`Receipt generated for ${transaction_id} → ${recipient_email}`);
-
+    // No email provider is connected (no RESEND_API_KEY secret —
+    // backend audit 2026-12-15), so no receipt email can be sent.
+    // This used to generate receipt HTML, insert a "receipt sent"
+    // notification, and return success: a fake success. It now
+    // answers honestly and writes nothing. When an email provider
+    // key is supplied, send for real here and only then report
+    // success.
     return new Response(
       JSON.stringify({
-        success: true,
+        success: false,
+        status: 'not_configured',
+        error: 'Email receipts are not configured yet — no email was sent. Keep the receipt reference for your records.',
         receipt: {
           transaction_id,
           recipient_email,
@@ -116,10 +108,9 @@ Deno.serve(async (req) => {
           status: transaction.status,
           date: transaction.created_at,
           reference: `RCP-${transaction_id.slice(0, 8).toUpperCase()}`,
-          html: receiptHtml,
         },
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
     console.error('Receipt generation error:', error);
@@ -130,51 +121,3 @@ Deno.serve(async (req) => {
   }
 });
 
-function generateReceiptHtml(transaction: any, type: string): string {
-  const date = new Date(transaction.created_at).toLocaleDateString('en-US', {
-    year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
-  });
-
-  const esc = (v: unknown): string =>
-    String(v ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-
-  return `
-<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f4f5; padding: 20px;">
-  <div style="max-width: 500px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-    <div style="background: #1e40af; color: white; padding: 24px; text-align: center;">
-      <h1 style="margin: 0; font-size: 20px;">BMaGlass Pay</h1>
-      <p style="margin: 4px 0 0; opacity: 0.85; font-size: 14px;">${type === 'refund' ? 'Refund' : 'Payment'} Receipt</p>
-    </div>
-    <div style="padding: 24px;">
-      <div style="text-align: center; margin-bottom: 20px;">
-        <p style="font-size: 32px; font-weight: 700; margin: 0; color: ${type === 'refund' ? '#dc2626' : '#16a34a'};">
-          ${type === 'refund' ? '-' : ''}${esc(transaction.currency)} ${esc(Number(transaction.amount).toFixed(2))}
-        </p>
-        <p style="color: #71717a; margin: 4px 0 0; font-size: 14px;">${transaction.status === 'completed' ? '✓ Completed' : esc(transaction.status)}</p>
-      </div>
-      <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 16px 0;">
-      <table style="width: 100%; font-size: 14px;">
-        <tr><td style="color: #71717a; padding: 6px 0;">Reference</td><td style="text-align: right; font-weight: 500;">RCP-${(transaction.uuid_id || transaction.id).toString().slice(0, 8).toUpperCase()}</td></tr>
-        <tr><td style="color: #71717a; padding: 6px 0;">Date</td><td style="text-align: right;">${date}</td></tr>
-        <tr><td style="color: #71717a; padding: 6px 0;">Recipient</td><td style="text-align: right;">${esc(transaction.recipient_name || 'N/A')}</td></tr>
-        <tr><td style="color: #71717a; padding: 6px 0;">Category</td><td style="text-align: right;">${esc(transaction.category || 'General')}</td></tr>
-        ${transaction.fee_amount ? `<tr><td style="color: #71717a; padding: 6px 0;">Fee</td><td style="text-align: right;">${esc(transaction.currency)} ${esc(Number(transaction.fee_amount).toFixed(2))}</td></tr>` : ''}
-      </table>
-      <hr style="border: none; border-top: 1px solid #e4e4e7; margin: 16px 0;">
-      <p style="font-size: 12px; color: #a1a1aa; text-align: center;">
-        This is an automated receipt from BMaGlass Pay.<br>
-        For questions, contact support@bmaglasspay.com
-      </p>
-    </div>
-  </div>
-</body>
-</html>`;
-}

@@ -63,7 +63,7 @@ export const PUBLIC_PAGE_META: Record<string, PageMeta> = {
   "/blog": {
     title: "Blog — BMaGlass Pay",
     description:
-      "News, guides and explainers from BMaGlass Pay on Bitcoin, wallets, Lightning payments and getting paid — written for everyone, everywhere.",
+      "Guides and explainers from BMaGlass Pay on Bitcoin, wallets and getting paid. No articles are published yet.",
   },
   "/faq": {
     title: "FAQ — BMaGlass Pay Bitcoin Wallet & Payments",

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { storagePathFromStored } from "@/utils/storageUrls";
 
 interface DocumentUploaderProps {
   userId: string;
@@ -28,16 +29,9 @@ const DOCUMENT_GLYPH_PREVIEW = "data:image/svg+xml;utf8,<svg xmlns='http://www.w
  * to that bucket.
  */
 function kycStoragePath(url: string): string | null {
-  const marker = '/kyc-documents/';
-  const idx = url.indexOf(marker);
-  if (idx === -1) return null;
-  const raw = url.slice(idx + marker.length).split(/[?#]/)[0];
-  if (!raw) return null;
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
+  // Current stored form is the bare object path; legacy rows hold
+  // a public-style URL for the private bucket. Both resolve here.
+  return storagePathFromStored('kyc-documents', url);
 }
 
 /**
@@ -213,20 +207,16 @@ export function DocumentUploader({ userId, documentType, onUploadComplete, exist
         
       if (uploadError) throw uploadError;
       
-      // Get the public URL
-      const { data } = supabase.storage
-        .from('kyc-documents')
-        .getPublicUrl(filePath);
-        
-      const publicUrl = data.publicUrl;
+      // kyc-documents is private: hand back the object PATH.
+      // Display resolves a signed URL; a public URL would be a
+      // dead link.
       
       toast({
         title: "Document uploaded successfully",
         description: "Your document has been uploaded and will be reviewed shortly"
       });
       
-      // Call the callback with the URL
-      onUploadComplete(publicUrl);
+      onUploadComplete(filePath);
       
     } catch (error: any) {
       console.error("Error uploading document:", error);

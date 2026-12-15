@@ -100,11 +100,10 @@ describe("tables stay inside scroll wrappers", () => {
     );
   });
 
-  it("the two raw <table> surfaces keep their overflow-x-auto wrappers", () => {
+  it("the raw <table> surface keeps its overflow-x-auto wrapper", () => {
+    // The second raw-table surface (TierFeatureMatrix) was deleted
+    // in defect wave J with the invented subscription tiers.
     expect(read("src/pages/BitcoinPos.tsx")).toContain('<div className="overflow-x-auto">');
-    expect(read("src/components/tiers/TierFeatureMatrix.tsx")).toContain(
-      "hidden overflow-x-auto md:block"
-    );
   });
 });
 

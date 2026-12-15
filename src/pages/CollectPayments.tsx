@@ -50,9 +50,9 @@ const CollectPayments = () => {
               </div>
             </CardHeader>
             <CardContent>
-              <p className="text-sm text-muted-foreground mb-4">Mobile money collection is not connected yet — no mobile-money provider is configured, so these payments can't be taken today.</p>
+              <p className="text-sm text-muted-foreground mb-4">Mobile-money collection runs through Lenco on a merchant's own connected account and is in sandbox testing today. Production collection opens when production Lenco keys are switched on, so live mobile-money payments can't be taken yet.</p>
               <div className="flex gap-2 mb-4">
-                <Badge variant="outline">Not yet available</Badge>
+                <Badge variant="outline">Sandbox testing — production keys pending</Badge>
               </div>
             </CardContent>
           </Card>

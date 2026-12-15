@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { resolveSignedUrl } from '@/utils/storageUrls';
 
 export interface UserProfile {
   first_name: string | null;
@@ -37,7 +38,11 @@ export const useProfile = () => {
         .eq('id', user!.id)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      if (!data) return data;
+      // avatars is a private bucket: the stored value is an object
+      // path (legacy rows hold a dead public-style URL). Readers
+      // get a short-lived signed URL, or null for the fallback.
+      return { ...data, avatar_url: await resolveSignedUrl('avatars', data.avatar_url) };
     },
   });
 };

@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, CheckCircle2, AlertCircle, Camera, Clock, FileCheck, Loader2 } from "lucide-react";
 import { supabase, KycMetadata } from "@/integrations/supabase/client";
+import { resolveSignedUrl } from "@/utils/storageUrls";
 import { LiveCameraCapture } from "@/components/identity/LiveCameraCapture";
 import KycVerificationStatus, { KycLevel, KycStatus } from "./KycVerificationStatus";
 import { DocumentUploader } from "./DocumentUploader";
@@ -237,7 +238,11 @@ const KycVerification = () => {
           });
           
           if (kycData.selfie_url) {
-            setSelfiePreview(kycData.selfie_url);
+            // Private bucket: resolve a signed URL for display;
+            // the stored path/dead public URL must never render.
+            void resolveSignedUrl('kyc-documents', kycData.selfie_url).then((signed) => {
+              if (signed) setSelfiePreview(signed);
+            });
           }
         }
         
@@ -413,12 +418,10 @@ const KycVerification = () => {
           
         if (uploadError) throw uploadError;
         
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from('kyc-documents')
-          .getPublicUrl(fileName);
-          
-        selfieUrl = urlData.publicUrl;
+        // kyc-documents is private: store the object PATH, never
+        // a public URL (a dead link). Reviewers resolve signed
+        // URLs from the path.
+        selfieUrl = fileName;
       }
       
       // Call our edge function to process KYC verification

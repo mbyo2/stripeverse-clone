@@ -47,9 +47,7 @@ export const FeatureStatus = ({ feature, name, description, link }: FeatureStatu
                 </Link>
               )}
               {!isAccessible && (
-                <Link to="/pricing">
-                  <Button variant="outline" size="sm" className="text-amber-600">See Fees</Button>
-                </Link>
+                <span className="text-xs text-muted-foreground">Business/admin accounts</span>
               )}
             </CardContent>
           </Card>
@@ -67,7 +65,7 @@ export const FeatureStatus = ({ feature, name, description, link }: FeatureStatu
 };
 
 export const RoleBadge = () => {
-  const { roles, subscriptionTier } = useRoles();
+  const { roles } = useRoles();
 
   // The badge shows the account's HIGHEST role, resolved through the
   // shared console model (adminConsole.ts) — the same display order
@@ -94,24 +92,6 @@ export const RoleBadge = () => {
     return "bg-gray-600 text-white";
   };
 
-  const getTierColor = () => {
-    switch (subscriptionTier) {
-      case "enterprise": return "bg-[#002991] text-white";
-      case "premium": return "bg-primary text-black";
-      case "basic": return "bg-green-500 text-black";
-      default: return "bg-gray-600 text-white";
-    }
-  };
-
-  const getTierName = () => {
-    switch (subscriptionTier) {
-      case "enterprise": return "Enterprise";
-      case "premium": return "Premium";
-      case "basic": return "Basic";
-      default: return "Free";
-    }
-  };
-
   return (
     <div className="flex gap-2">
       <TooltipProvider>
@@ -127,18 +107,6 @@ export const RoleBadge = () => {
         </Tooltip>
       </TooltipProvider>
 
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getTierColor()}`}>
-              {getTierName()}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>Your subscription tier</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
     </div>
   );
 };
@@ -168,7 +136,7 @@ export const FeatureList = () => {
       id: "analytics", 
       name: "Analytics", 
       description: "Transaction analytics and reports", 
-      link: "/transactions" 
+      link: "/analytics" 
     },
     {
       id: "feedback_dashboard",
@@ -205,7 +173,7 @@ export const FeatureList = () => {
       ))}
       <div className="mt-4 text-center">
         <Link to="/pricing">
-          <Button variant="outline">View All Subscription Tiers</Button>
+          <Button variant="outline">View the Fee Schedule</Button>
         </Link>
       </div>
     </div>

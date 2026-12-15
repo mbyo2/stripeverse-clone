@@ -225,7 +225,10 @@ const PublicCheckout = () => {
       // balance/activity state so the rest of the app shows it.
       invalidateMoney();
 
-      // Send receipt (best effort — the payment is already settled).
+      // Request a receipt (best effort — the payment is already
+      // settled). Email receipts are not configured yet, so the
+      // function answers not_configured and the copy below says
+      // no email was sent.
       const txId = payResult?.transaction_id;
       if (txId) {
         await supabase.functions.invoke('send-receipt', {
@@ -325,7 +328,7 @@ const PublicCheckout = () => {
               <span>Receipt: {receiptRef}</span>
             </div>
           )}
-          <p className="text-sm text-muted-foreground">A receipt has been sent to {email}</p>
+          <p className="text-sm text-muted-foreground">Keep your receipt reference above — email receipts aren't available yet, so no email has been sent to {email}.</p>
           {isSafeHttpUrl(linkData?.redirect_url) ? (
             <Button asChild className="w-full">
               <a href={linkData.redirect_url}>

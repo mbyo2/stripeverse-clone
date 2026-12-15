@@ -1,76 +1,36 @@
+// check-subscription: REMOVED — refuses every request
+// (subscriptions removed entirely, CEO decision 2026-10-26;
+// defect wave J, 2026-12-15).
+//
+// History: this function get-or-created a row in `subscribers` for
+// the caller and returned it, and RoleContext / useSubscription /
+// useTierAccess invoked it on every sign-in. With subscriptions
+// gone it only created rows for plans that do not exist, and it
+// answered unauthenticated probes with a 500. The client calls are
+// removed; a stale client gets the truth, in plain language, and
+// nothing is read or written. Mirrors manage-subscription.
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0'
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+export const SUBSCRIPTION_CHECK_REMOVED_MESSAGE =
+  "Subscription checks are closed — BMaGlass Pay no longer offers subscription plans, so there is no tier or plan to report. Every account is the same account, charged only a percentage fee when it transacts. Nothing was changed.";
 
 serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
-  try {
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
-
-    // Get the user from the request
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader) {
-      throw new Error('No authorization header')
-    }
-
-    const { data: { user }, error: userError } = await supabase.auth.getUser(
-      authHeader.replace('Bearer ', '')
-    )
-
-    if (userError || !user) {
-      throw new Error('Invalid user token')
-    }
-
-    // Get or create subscriber record
-    let { data: subscriber, error: subscriberError } = await supabase
-      .from('subscribers')
-      .select('*')
-      .eq('user_id', user.id)
-      .single()
-
-    if (subscriberError && subscriberError.code === 'PGRST116') {
-      // Create subscriber record if it doesn't exist
-      const { data: newSubscriber, error: createError } = await supabase
-        .from('subscribers')
-        .insert({
-          user_id: user.id,
-          email: user.email || '',
-          subscription_tier: 'free',
-          subscription_status: 'active'
-        })
-        .select()
-        .single()
-
-      if (createError) {
-        throw createError
-      }
-      
-      subscriber = newSubscriber
-    } else if (subscriberError) {
-      throw subscriberError
-    }
-
-    return new Response(JSON.stringify(subscriber), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-
-  } catch (error) {
-    console.error('Subscription check error:', error)
-    return new Response(JSON.stringify({ error: 'Operation failed' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-  }
-})
+  return new Response(JSON.stringify({
+    success: false,
+    status: "deprecated",
+    error: SUBSCRIPTION_CHECK_REMOVED_MESSAGE,
+  }), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    status: 410,
+  });
+});
