@@ -36,7 +36,8 @@ describe("part 3 relabels (faq / footer / pricing / billing)", () => {
     expect(footer).toContain("'PayPal'");
   });
   it("virtual-card fee rows carry the limited-release note", () => {
-    expect(read("../../src/pages/Pricing.tsx")).toContain("limited release");
+    // Wave J (2026-12-15): creation is admin-only; copy says so plainly.
+    expect(read("../../src/pages/Pricing.tsx")).toContain("creation is currently admin-only");
     expect(read("../../src/pages/Billing.tsx")).toContain("Fund a virtual card (limited release)");
   });
 });

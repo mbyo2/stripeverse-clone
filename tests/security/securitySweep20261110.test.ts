@@ -223,7 +223,8 @@ describe("config.toml matches the live verify_jwt map", () => {
     const cfg = read("supabase/config.toml");
     expect(cfg).not.toContain("[functions.mobile-money-sim]");
     const sections = [...cfg.matchAll(/\[functions\.([^\]]+)\]\nverify_jwt = (true|false)/g)];
-    expect(sections.length).toBe(78);
+    // 78 + 5 custodial USDT functions (wave K, 2026-12-15).
+    expect(sections.length).toBe(83);
     const map = new Map(sections.map((m) => [m[1], m[2]]));
     // Live is true for both (config previously said false).
     expect(map.get("fetch-exchange-rates")).toBe("true");

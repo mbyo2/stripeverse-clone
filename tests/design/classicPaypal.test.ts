@@ -154,10 +154,8 @@ describe("no chrome hides content (CEO addition, 2026-11-11 17:21)", () => {
     expect(read("src/pages/TwoFactorAuth.tsx")).toContain("pb-20");
   });
 
-  it("the one FAB pattern clears the bottom nav on mobile", () => {
-    expect(read("src/components/BetaBanner.tsx")).toContain(
-      "fixed bottom-20 right-4 z-50 md:bottom-4",
-    );
+  it("the BetaBanner FAB is gone (anti-fake L deleted the dead beta chrome)", () => {
+    expect(fs.existsSync(path.join(repoRoot, "src/components/BetaBanner.tsx"))).toBe(false);
   });
 });
 
