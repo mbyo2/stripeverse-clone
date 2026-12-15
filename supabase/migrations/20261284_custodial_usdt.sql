@@ -100,8 +100,8 @@ CREATE INDEX IF NOT EXISTS idx_usdt_ledger_journal
   ON public.usdt_ledger_entries (journal_id);
 
 -- ── 3. Deposit addresses / deposits ──────────────────────────────
-CREATE SEQUENCE IF NOT EXISTS public.usdt_evm_derivation_seq START WITH 0;
-CREATE SEQUENCE IF NOT EXISTS public.usdt_tron_derivation_seq START WITH 0;
+CREATE SEQUENCE IF NOT EXISTS public.usdt_evm_derivation_seq MINVALUE 0 START WITH 0;
+CREATE SEQUENCE IF NOT EXISTS public.usdt_tron_derivation_seq MINVALUE 0 START WITH 0;
 
 CREATE TABLE IF NOT EXISTS public.usdt_deposit_addresses (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
