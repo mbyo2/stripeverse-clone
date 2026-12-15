@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ArrowUpRight, ArrowDownLeft, Search, Filter, CalendarIcon, Receipt, AlertTriangle } from "lucide-react";
-import { useCurrency, toSupportedCurrency } from "@/contexts/CurrencyContext";
+import { useCurrency } from "@/contexts/CurrencyContext";
 import { useAccount } from "@/contexts/AccountContext";
 import { useMultiCurrencyWallets } from "@/hooks/useMultiCurrency";
 import { format } from "date-fns";
@@ -42,7 +42,7 @@ interface TransactionHistoryProps {
 }
 
 const TransactionHistory = ({ limit, showFilters = true, embedded = false }: TransactionHistoryProps) => {
-  const { formatAmount } = useCurrency();
+  const { formatInCurrency } = useCurrency();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [directionFilter, setDirectionFilter] = useState<string>('all');
@@ -268,7 +268,7 @@ const TransactionHistory = ({ limit, showFilters = true, embedded = false }: Tra
                       {/* The row's OWN currency — a USD PayPal deposit
                           must read $5.00, never K5.00 in the viewer's
                           display currency. */}
-                      {formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))}
+                      {formatInCurrency(transaction.amount, transaction.currency)}
                     </p>
                     <Badge variant="secondary" className={getStatusColor(transaction.status)}>
                       {transaction.status}

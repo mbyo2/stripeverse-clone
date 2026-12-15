@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import {
+  convertForDisplay,
+  resolveDisplayRate,
+  type DisplayRate,
+  type ExchangeRateRow,
+} from '@/utils/exchangeRates';
 
 export type SupportedCurrency = 'ZMW' | 'USD' | 'EUR' | 'GBP';
 
@@ -16,19 +23,59 @@ export const SUPPORTED_CURRENCIES: CurrencyConfig[] = [
   { code: 'GBP', name: 'British Pound', symbol: '£', locale: 'en-GB' },
 ];
 
+export type RatesStatus = 'loading' | 'live' | 'stale' | 'unavailable';
+
 interface CurrencyContextType {
   currency: SupportedCurrency;
   currencyConfig: CurrencyConfig;
   setCurrency: (currency: SupportedCurrency) => void;
   formatAmount: (amount: number, overrideCurrency?: SupportedCurrency) => string;
   formatInCurrency: (amount: number, currencyCode: string) => string;
+  /**
+   * Convert a stored amount from its OWN (base) currency into the
+   * selected display currency at the current FX rate. Returns null
+   * when no rate is known — never the unconverted number.
+   */
+  convertAmount: (amount: number, fromCurrency: string) => number | null;
+  /**
+   * Render a stored amount in the selected display currency,
+   * CONVERTED at the current rate (K0.50 → ≈ $0.02, never $0.50).
+   * With no known rate it renders the native amount in its own
+   * currency instead of relabelling it.
+   */
+  formatConverted: (amount: number, fromCurrency: string) => string;
+  /** The display rate from a base currency, incl. staleness, or null. */
+  displayRate: (fromCurrency: string) => DisplayRate | null;
+  /** live = inside validity window; stale = last known rate, FX feed
+   *  overdue/down (UI must say so); unavailable = no rate known. */
+  ratesStatus: RatesStatus;
+  /** valid_from of the newest rate row held (ISO), for "as of". */
+  ratesAsOf: string | null;
   supportedCurrencies: CurrencyConfig[];
 }
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'preferred_currency';
+const RATES_CACHE_KEY = 'display_exchange_rates_v1';
 const DEFAULT_CURRENCY: SupportedCurrency = 'ZMW';
+// Wallet base currencies a display conversion may start from (the
+// fetch-exchange-rates job writes every pair among these ten).
+const RATE_BASE_CURRENCIES = [
+  'USD', 'EUR', 'GBP', 'ZMW', 'NGN', 'KES', 'ZAR', 'GHS', 'TZS', 'UGX',
+];
+const RATES_REFRESH_MS = 5 * 60 * 1000;
+
+function loadCachedRates(): ExchangeRateRow[] {
+  try {
+    const raw = localStorage.getItem(RATES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { rows?: ExchangeRateRow[] };
+    return Array.isArray(parsed.rows) ? parsed.rows : [];
+  } catch {
+    return [];
+  }
+}
 
 // Region → currency fallback, seeded from the supported list's own
 // locales and extended to the euro area and Crown dependencies (used
@@ -108,6 +155,84 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     localStorage.setItem(STORAGE_KEY, newCurrency);
   }, []);
 
+  // ── Display FX rates: ONE source for every page ──────────────────
+  // Read-only SELECT on exchange_rates (the table the
+  // fetch-exchange-rates job refreshes every 10 minutes; rows are
+  // valid for 1 hour). Switching currency never writes anything —
+  // it only re-renders stored base amounts converted at these rates.
+  // Last-known rows persist in localStorage so a reload (or an FX
+  // outage) still converts, honestly marked stale, instead of
+  // relabelling or blanking. Before login the anon SELECT grant is
+  // what lets public pages convert too (migration
+  // 20261280_exchange_rates_anon_read.sql); if the read is refused
+  // the cached/native fallback below still applies.
+  const [rateRows, setRateRows] = useState<ExchangeRateRow[]>(() =>
+    typeof window !== 'undefined' ? loadCachedRates() : [],
+  );
+  const [ratesFetched, setRatesFetched] = useState(false);
+  const fetchingRef = useRef(false);
+
+  const fetchRates = useCallback(async () => {
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
+    try {
+      const { data, error } = await supabase
+        .from('exchange_rates')
+        .select('from_currency, to_currency, rate, valid_from, valid_until')
+        .in('from_currency', RATE_BASE_CURRENCIES)
+        .in('to_currency', SUPPORTED_CURRENCIES.map((c) => c.code))
+        .order('valid_from', { ascending: false })
+        .limit(400);
+      if (!error && data && data.length > 0) {
+        const rows = data as ExchangeRateRow[];
+        setRateRows(rows);
+        try {
+          localStorage.setItem(
+            RATES_CACHE_KEY,
+            JSON.stringify({ rows, fetchedAt: new Date().toISOString() }),
+          );
+        } catch {
+          // Cache is best-effort; in-memory rows still convert.
+        }
+      }
+    } catch {
+      // Network down: keep last-known rows (marked stale by age).
+    } finally {
+      fetchingRef.current = false;
+      setRatesFetched(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchRates();
+    const timer = window.setInterval(() => void fetchRates(), RATES_REFRESH_MS);
+    const onFocus = () => void fetchRates();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [fetchRates]);
+
+  const ratesAsOf = useMemo(() => {
+    if (rateRows.length === 0) return null;
+    return rateRows.reduce(
+      (newest, r) => (r.valid_from > newest ? r.valid_from : newest),
+      rateRows[0].valid_from,
+    );
+  }, [rateRows]);
+
+  const ratesStatus: RatesStatus = useMemo(() => {
+    if (rateRows.length === 0) return ratesFetched ? 'unavailable' : 'loading';
+    const now = Date.now();
+    const anyLive = rateRows.some(
+      (r) =>
+        new Date(r.valid_from).getTime() <= now &&
+        (r.valid_until == null || new Date(r.valid_until).getTime() >= now),
+    );
+    return anyLive ? 'live' : 'stale';
+  }, [rateRows, ratesFetched]);
+
   const formatAmount = useCallback((amount: number, overrideCurrency?: SupportedCurrency): string => {
     const currToUse = overrideCurrency || currency;
     const config = SUPPORTED_CURRENCIES.find(c => c.code === currToUse) || currencyConfig;
@@ -120,26 +245,67 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }).format(amount);
   }, [currency, currencyConfig]);
 
-  // CURRENCY INTEGRITY CONTRACT (CEO order 2026-11-11: "currencies
-  // don't mix" + "currency switcher should work flawless"):
-  //  - formatAmount denominates a figure in the DISPLAY preference.
-  //    It NEVER converts — it only labels. It must therefore never be
-  //    used for a real balance, ledger row, quote or bill: labelling a
-  //    ZMW amount with a $ sign (or vice versa) is exactly the mixing
-  //    the CEO reported.
-  //  - Real money is denominated in its OWN currency, always, via
-  //    formatInCurrency(amount, row.currency / wallet.currency /
-  //    card.currency). The rendered figure is then identical whatever
-  //    the display preference is — switching A→B→A cannot create,
-  //    destroy or relabel a single ngwee or cent.
-  //  - The switcher itself is display-only: setCurrency writes ONLY
-  //    the localStorage preference below. It never touches a stored
-  //    balance, a ledger row, or the currency of an in-flight quote
-  //    or checkout (those are denominated server-side in the wallet /
-  //    link currency).
+  // CURRENCY INTEGRITY CONTRACT (CEO 2026-11-11 "currencies don't
+  // mix"; CEO 2026-12-15 "pages showing 0.5 ZMW others 0.5 USD,
+  // changing currency FX not working"):
+  //  - Stored money keeps its OWN (base) currency forever: wallet
+  //    balances, ledger rows, quotes and bills are denominated
+  //    server-side in wallet/row/link currency. The switcher writes
+  //    ONLY the localStorage preference and never touches a stored
+  //    amount.
+  //  - Balance/headline displays follow the selector by CONVERTING
+  //    the base amount at the current FX rate via formatConverted —
+  //    K0.50 in USD reads ≈ $0.02, never $0.50. The native figure
+  //    rides alongside as the secondary line so the true stored
+  //    amount is always visible.
+  //  - Ledger rows, receipts and in-flight quotes stay native via
+  //    formatInCurrency (they are records of what actually moved /
+  //    will move, in that currency), with a converted equivalent
+  //    only as a secondary hint.
+  //  - formatAmount only LABELS a figure already denominated in the
+  //    given/display currency; it never converts and must never be
+  //    handed a base amount in a different currency.
+  //  - No known rate → render native. A stale rate → convert but
+  //    say "stale rate" (ratesStatus/displayRate). Relabelling the
+  //    raw number with another symbol is the bug; it is not a
+  //    fallback anywhere.
   const formatInCurrency = useCallback((amount: number, currencyCode: string): string => {
     return formatMoneyInCurrency(amount, currencyCode);
   }, []);
+
+  const displayRate = useCallback(
+    (fromCurrency: string): DisplayRate | null =>
+      resolveDisplayRate(rateRows, fromCurrency, currency),
+    [rateRows, currency],
+  );
+
+  const convertAmount = useCallback(
+    (amount: number, fromCurrency: string): number | null => {
+      const converted = convertForDisplay(amount, rateRows, fromCurrency, currency);
+      return converted ? converted.amount : null;
+    },
+    [rateRows, currency],
+  );
+
+  const formatConverted = useCallback(
+    (amount: number, fromCurrency: string): string => {
+      const from = (fromCurrency || DEFAULT_CURRENCY).toUpperCase();
+      if (from === currency) return formatMoneyInCurrency(amount, from);
+      const converted = convertForDisplay(amount, rateRows, from, currency);
+      if (!converted) return formatMoneyInCurrency(amount, from);
+      // Tiny converted figures keep extra decimals instead of
+      // rounding a real balance to $0.00 (K0.10 ≈ $0.0046).
+      const abs = Math.abs(converted.amount);
+      const maxFrac = abs > 0 && abs < 0.1 ? 4 : 2;
+      return new Intl.NumberFormat(currencyConfig.locale, {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: maxFrac,
+      }).format(converted.amount);
+    },
+    [rateRows, currency, currencyConfig],
+  );
 
   // Sync with localStorage changes from other tabs
   useEffect(() => {
@@ -164,6 +330,11 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setCurrency,
         formatAmount,
         formatInCurrency,
+        convertAmount,
+        formatConverted,
+        displayRate,
+        ratesStatus,
+        ratesAsOf,
         supportedCurrencies: SUPPORTED_CURRENCIES,
       }}
     >

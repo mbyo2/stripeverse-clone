@@ -20,7 +20,7 @@ export const CurrencySelector: React.FC<CurrencySelectorProps> = ({
   className = '',
   compact = false,
 }) => {
-  const { currency, setCurrency, supportedCurrencies } = useCurrency();
+  const { currency, setCurrency, supportedCurrencies, ratesStatus } = useCurrency();
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
@@ -28,6 +28,19 @@ export const CurrencySelector: React.FC<CurrencySelectorProps> = ({
         <label className="text-sm text-muted-foreground whitespace-nowrap">
           Currency:
         </label>
+      )}
+      {/* Honest FX state next to the selector: balances convert at
+          the last known rate when the feed is overdue, and stay in
+          their own currency when no rate is known at all. */}
+      {showLabel && ratesStatus === 'stale' && (
+        <span className="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
+          stale rate
+        </span>
+      )}
+      {showLabel && ratesStatus === 'unavailable' && (
+        <span className="text-xs text-amber-600 dark:text-amber-400 whitespace-nowrap">
+          FX unavailable
+        </span>
       )}
       <Select value={currency} onValueChange={(value) => setCurrency(value as SupportedCurrency)}>
         <SelectTrigger className={compact ? 'w-[90px]' : 'w-[180px]'}>

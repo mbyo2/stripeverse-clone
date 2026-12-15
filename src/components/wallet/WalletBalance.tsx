@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { ArrowUpRight, ArrowDownLeft, Wallet, Copy, Check, Eye, EyeOff } from "lucide-react";
 import { useWallet } from "@/hooks/useWallet";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCurrency } from "@/contexts/CurrencyContext";
+import ConvertedAmount from "@/components/ConvertedAmount";
 import { useToast } from "@/hooks/use-toast";
 import { QRCodeSVG } from "qrcode.react";
 
@@ -20,7 +20,6 @@ interface WalletBalanceProps {
 const WalletBalance = ({ onSendMoney, accountId }: WalletBalanceProps) => {
   const { wallet, isLoading } = useWallet(accountId);
   const { user } = useAuth();
-  const { formatInCurrency } = useCurrency();
   const { toast } = useToast();
   const [showReceive, setShowReceive] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -72,7 +71,13 @@ const WalletBalance = ({ onSendMoney, accountId }: WalletBalanceProps) => {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-heronum tabular-nums">
-                  {showBalance ? formatInCurrency(wallet?.balance || 0, wallet?.currency || 'ZMW') : "••••••"}
+                  {showBalance ? (
+                    <ConvertedAmount
+                      amount={wallet?.balance || 0}
+                      baseCurrency={wallet?.currency || 'ZMW'}
+                      nativeClassName="block text-xs font-normal text-slate-950/70 dark:text-muted-foreground tabular-nums mt-0.5"
+                    />
+                  ) : "••••••"}
                 </span>
                 <button
                   onClick={() => setShowBalance(!showBalance)}

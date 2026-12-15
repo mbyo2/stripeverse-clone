@@ -45,7 +45,8 @@ import PageErrorState from "@/components/PageErrorState";
 import { useProfile, resolveFirstName } from "@/hooks/useProfile";
 import FrozenAccountBanner from "@/components/FrozenAccountBanner";
 import { shouldShowFrozenBanner } from "@/utils/frozenBanner";
-import { useCurrency, toSupportedCurrency } from "@/contexts/CurrencyContext";
+import { useCurrency } from "@/contexts/CurrencyContext";
+import ConvertedAmount from "@/components/ConvertedAmount";
 import { formatBtcRowAmount } from "@/lib/btcHistory";
 import { useAccount } from "@/contexts/AccountContext";
 import { useMultiCurrencyWallets } from "@/hooks/useMultiCurrency";
@@ -62,12 +63,27 @@ const Dashboard = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const { dashboardStats, monthlyData, spendingData, recentTransactions, rewards, isLoading, isError, isAuthRecovering, retryWithRecovery } = useDashboardData();
-  const { formatAmount, formatInCurrency } = useCurrency();
+  const { formatInCurrency, formatConverted, convertAmount, currency: displayCurrency } = useCurrency();
   const { showOnboarding, kycLevel, walletBalance, hasProfile, dismiss } = useOnboarding();
   const { accounts } = useAccount();
   const { wallet: btcWallet, isLoading: btcLoading } = useBitcoinWallet();
   const { data: allWallets = [] } = useMultiCurrencyWallets();
   const accountGroups = groupWalletsByAccount(allWallets, accounts);
+  // Account total in the DISPLAY currency: every wallet in the group
+  // converted at the current rate and summed (the old totalZMW
+  // silently ignored USD/EUR/GBP wallets, so an account holding
+  // $0.50 read as K0.00 here while its wallet card read $0.50).
+  // If any wallet has no known rate, fall back to the ZMW total
+  // converted — never a mixed-unit sum.
+  const groupTotalDisplay = (group: (typeof accountGroups)[number]): string => {
+    let total = 0;
+    for (const w of group.wallets) {
+      const converted = convertAmount(Number(w.balance) || 0, w.currency);
+      if (converted === null) return formatConverted(group.totalZMW, 'ZMW');
+      total += converted;
+    }
+    return formatInCurrency(total, displayCurrency);
+  };
 
   // Greet from the profiles row the user edits in Settings — auth
   // user_metadata is creation-time only and misses dashboard-created
@@ -136,7 +152,7 @@ const Dashboard = () => {
           <div className="mt-6 mb-6">
             <h1 className="text-greeting text-foreground">Welcome back, {firstName}</h1>
             <p className="text-[13px] text-muted-foreground mt-1">
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · {formatInCurrency(dashboardStats?.totalBalance || 0, 'ZMW')} available in your everyday money
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · {formatConverted(dashboardStats?.totalBalance || 0, 'ZMW')} available in your everyday money
             </p>
           </div>
 
@@ -238,7 +254,7 @@ const Dashboard = () => {
                 <div>
                   <p className="text-sm text-muted-foreground font-medium">Available balance</p>
                   <p className="text-[28px] font-display font-bold text-foreground mt-1 tabular-nums">
-                    {formatInCurrency(dashboardStats?.totalBalance || 0, 'ZMW')}
+                    <ConvertedAmount amount={dashboardStats?.totalBalance || 0} baseCurrency="ZMW" />
                   </p>
                 </div>
                 <div className="flex gap-4">
@@ -305,7 +321,7 @@ const Dashboard = () => {
                             not K5.00). */}
                         {transaction.currency === "BTC"
                           ? formatBtcRowAmount(transaction)
-                          : formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))}
+                          : formatInCurrency(transaction.amount, transaction.currency)}
                       </span>
                     </div>
                   ))}
@@ -342,7 +358,7 @@ const Dashboard = () => {
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis dataKey="month" tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
                       <YAxis tick={{ fontSize: 12 }} stroke="hsl(var(--muted-foreground))" />
-                      <Tooltip formatter={(value) => [formatInCurrency(Number(value), 'ZMW'), 'Amount']} />
+                      <Tooltip formatter={(value) => [formatConverted(Number(value), 'ZMW'), 'Amount']} />
                       <Area
                         type="monotone"
                         dataKey="amount"
@@ -373,7 +389,7 @@ const Dashboard = () => {
                       <p className="text-sm font-medium text-foreground">Monthly Activity</p>
                       <p className="text-xs text-muted-foreground">{dashboardStats?.monthlyTransactions || 0} transactions</p>
                     </div>
-                    <span className="text-[15px] font-bold text-foreground tabular-nums shrink-0">{formatInCurrency(dashboardStats?.monthlyAmount || 0, 'ZMW')}</span>
+                    <span className="text-[15px] font-bold text-foreground tabular-nums shrink-0">{formatConverted(dashboardStats?.monthlyAmount || 0, 'ZMW')}</span>
                   </div>
                   <div className="flex items-center gap-3 min-h-16 py-3">
                     <div className="w-10 h-10 rounded-xl bg-success/10 flex items-center justify-center shrink-0">
@@ -421,7 +437,7 @@ const Dashboard = () => {
                         {group.account?.status === 'frozen' && <Badge variant="secondary" className="shrink-0">Frozen</Badge>}
                         {group.account?.status === 'closed' && <Badge variant="outline" className="shrink-0">Closed</Badge>}
                       </div>
-                      <span className="text-sm font-semibold tabular-nums shrink-0">{formatInCurrency(group.totalZMW, 'ZMW')}</span>
+                      <span className="text-sm font-semibold tabular-nums shrink-0">{groupTotalDisplay(group)}</span>
                     </div>
                   ))}
                 </div>
@@ -447,7 +463,7 @@ const Dashboard = () => {
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis type="number" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                       <YAxis dataKey="category" type="category" tick={{ fontSize: 11 }} width={80} stroke="hsl(var(--muted-foreground))" />
-                      <Tooltip formatter={(value) => [formatInCurrency(Number(value), 'ZMW'), 'Amount']} />
+                      <Tooltip formatter={(value) => [formatConverted(Number(value), 'ZMW'), 'Amount']} />
                       <Bar dataKey="amount" fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} />
                     </RechartsBarChart>
                   </ResponsiveContainer>

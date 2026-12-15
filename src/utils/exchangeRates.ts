@@ -66,3 +66,100 @@ export function resolveExchangeRate(
 
   return null;
 }
+
+// ── Display conversion (CEO, 2026-12-15: "pages showing 0.5 ZMW
+// others 0.5 USD, changing currency FX not working") ────────────────
+//
+// The display-currency selector must CONVERT a balance for display,
+// never relabel it: K0.50 shown in USD is ≈ $0.02 at ~21.84 ZMW/USD,
+// not $0.50. Display conversion is read-only — the stored amount
+// stays in its own (base) currency and only the rendered figure
+// changes. Unlike execute_currency_conversion (which must refuse
+// without a live rate, because it moves money), display may fall
+// back to the most recent known rate, but ONLY when that fallback
+// is honestly marked stale to the viewer. With no rate at all the
+// caller must render the native amount in its own currency.
+
+export interface DisplayRate {
+  /** Multiply an amount in `from` by this to get the amount in `to`. */
+  rate: number;
+  /** True when the rate is outside its validity window (FX feed down
+   *  or refresh overdue) — the UI must say so next to the figure. */
+  stale: boolean;
+  /** valid_from of the row the rate came from (ISO), for "as of". */
+  asOf: string | null;
+}
+
+function rateFromRow(row: ExchangeRateRow, invert: boolean): number | null {
+  const rate = Number(row.rate);
+  if (!Number.isFinite(rate) || rate === 0) return null;
+  return invert ? 1 / rate : rate;
+}
+
+/**
+ * The rate for DISPLAYING `from` amounts in `to`: the live rate when
+ * one exists (same resolution as resolveExchangeRate), otherwise the
+ * most recent expired rate marked stale, otherwise null. Same-
+ * currency is exactly 1 and never stale.
+ */
+export function resolveDisplayRate(
+  rows: ExchangeRateRow[] | null | undefined,
+  from: string,
+  to: string,
+  now: Date = new Date(),
+): DisplayRate | null {
+  const fromCode = (from || '').toUpperCase();
+  const toCode = (to || '').toUpperCase();
+  if (!fromCode || !toCode) return null;
+  if (fromCode === toCode) return { rate: 1, stale: false, asOf: null };
+  if (!rows?.length) return null;
+
+  const sorted = [...rows].sort(
+    (a, b) => new Date(b.valid_from).getTime() - new Date(a.valid_from).getTime(),
+  );
+  const pick = (pool: ExchangeRateRow[]): DisplayRate | null => {
+    const direct = pool.find(
+      (r) => r.from_currency === fromCode && r.to_currency === toCode,
+    );
+    if (direct) {
+      const rate = rateFromRow(direct, false);
+      if (rate !== null) return { rate, stale: false, asOf: direct.valid_from };
+    }
+    const inverse = pool.find(
+      (r) => r.from_currency === toCode && r.to_currency === fromCode,
+    );
+    if (inverse) {
+      const rate = rateFromRow(inverse, true);
+      if (rate !== null) return { rate, stale: false, asOf: inverse.valid_from };
+    }
+    return null;
+  };
+
+  const live = pick(sorted.filter((r) => isRateLive(r, now)));
+  if (live) return live;
+
+  // No live rate: the newest row for the pair in either direction,
+  // explicitly stale. Future-dated rows are not "known" rates yet.
+  const known = pick(
+    sorted.filter((r) => new Date(r.valid_from).getTime() <= now.getTime()),
+  );
+  return known ? { ...known, stale: true } : null;
+}
+
+/**
+ * Convert a stored (base-currency) amount for display. Returns null
+ * when no rate is known — the caller renders the native amount
+ * instead of relabelling the number with another currency's symbol.
+ */
+export function convertForDisplay(
+  amount: number,
+  rows: ExchangeRateRow[] | null | undefined,
+  from: string,
+  to: string,
+  now: Date = new Date(),
+): { amount: number; rate: DisplayRate } | null {
+  if (!Number.isFinite(amount)) return null;
+  const rate = resolveDisplayRate(rows, from, to, now);
+  if (!rate) return null;
+  return { amount: amount * rate.rate, rate };
+}

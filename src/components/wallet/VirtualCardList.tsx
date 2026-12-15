@@ -2,7 +2,7 @@
 import { useNavigate } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useCurrency } from "@/contexts/CurrencyContext";
+import ConvertedAmount from "@/components/ConvertedAmount";
 import { CreditCard, PlusCircle } from "lucide-react";
 
 interface VirtualCard {
@@ -10,6 +10,7 @@ interface VirtualCard {
   name: string;
   number: string;
   balance: number;
+  currency: string;
   status: string;
   provider: string;
 }
@@ -21,7 +22,6 @@ interface VirtualCardListProps {
 
 const VirtualCardList = ({ virtualCards, onCreateCard }: VirtualCardListProps) => {
   const navigate = useNavigate();
-  const { formatAmount, formatInCurrency } = useCurrency();
 
   const handleFundCard = (cardId: number) => {
     // VirtualCardFund reads the card id from the route param
@@ -72,7 +72,7 @@ const VirtualCardList = ({ virtualCards, onCreateCard }: VirtualCardListProps) =
             </div>
             <div className="mb-4">
               <div className="text-sm font-medium text-muted-foreground">Balance</div>
-              <div className="text-xl font-bold">{formatInCurrency(card.balance, card.currency)}</div>
+              <div className="text-xl font-bold"><ConvertedAmount amount={card.balance} baseCurrency={card.currency} /></div>
             </div>
             <div className="flex justify-between text-sm mb-4">
               <div>
