@@ -19,8 +19,12 @@
 GRANT SELECT ON TABLE public.exchange_rates TO anon;
 GRANT SELECT ON TABLE public.exchange_rates TO authenticated;
 
--- Ensure the public-read policy exists (it does live; this keeps a
--- fresh environment honest without duplicating it).
+-- Ensure the public-read policy exists AND covers anon. Live
+-- introspection (integration I, 2026-12-15) showed the existing
+-- policy is TO authenticated only, so the anon GRANT above alone
+-- would still return zero rows pre-login; widen it to public
+-- (anon + authenticated). SELECT-only, USING (true): exchange
+-- rates are public market data, writes stay super_admin-only.
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -36,3 +40,7 @@ BEGIN
       USING (true);
   END IF;
 END $$;
+
+ALTER POLICY "Public can view exchange rates"
+  ON public.exchange_rates
+  TO public;
