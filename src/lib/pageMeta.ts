@@ -35,6 +35,11 @@ export const PUBLIC_PAGE_META: Record<string, PageMeta> = {
     description:
       "How BMaGlass Pay pricing works: no subscription plans — you only pay in connection with transactions you actually make through the Bitcoin wallet and payments platform.",
   },
+  "/markets": {
+    title: "Markets — Live Crypto Prices & Charts | BMaGlass Pay",
+    description:
+      "Live Bitcoin and crypto prices, price charts, a watchlist and price alerts — free for everyone, everywhere, from BMaGlass Pay, the global Bitcoin wallet and payments platform.",
+  },
   "/business": {
     title: "BMaGlass Pay for Business — Accept Bitcoin & Mobile Money Payments",
     description:

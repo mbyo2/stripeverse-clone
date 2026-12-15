@@ -225,6 +225,9 @@ const Header = () => {
               <Link to="/developers" className="text-[15px] font-medium text-white hover:underline underline-offset-4">
                 Developers
               </Link>
+              <Link to="/markets" className="text-[15px] font-medium text-white hover:underline underline-offset-4">
+                Markets
+              </Link>
             </nav>
           )}
 
@@ -262,6 +265,11 @@ const Header = () => {
                 <Button variant="ghost" size="sm" className={`${navBtnClass(isActive("/p2p"))} gap-1.5`}>
                   P2P Trading
                   <ScopeBadge feature="p2p" className="hidden 2xl:inline-flex" />
+                </Button>
+              </Link>
+              <Link to="/markets">
+                <Button variant="ghost" size="sm" className={navBtnClass(isActive("/markets"))}>
+                  Markets
                 </Button>
               </Link>
 
@@ -909,6 +917,7 @@ const Header = () => {
                       <ScopeBadge feature="bitcoinWallet" />
                     </Link>
                     <MobileNavLink to="/p2p" icon={ArrowLeftRight}>P2P Trading</MobileNavLink>
+                    <MobileNavLink to="/markets" icon={BarChart3}>Markets</MobileNavLink>
                     
                     <Separator className="my-2" />
                     <p className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Money</p>
@@ -1033,6 +1042,7 @@ const Header = () => {
                   <>
                     <MobileNavLink to="/" icon={Home}>Home</MobileNavLink>
                     <MobileNavLink to="/bitcoin-wallet" icon={Bitcoin}>Bitcoin Wallet</MobileNavLink>
+                    <MobileNavLink to="/markets" icon={BarChart3}>Markets</MobileNavLink>
                     <MobileNavLink to="/about" icon={Users}>About</MobileNavLink>
                     <MobileNavLink to="/pricing" icon={DollarSign}>Pricing</MobileNavLink>
                     <MobileNavLink to="/developers" icon={Code2}>Developers</MobileNavLink>

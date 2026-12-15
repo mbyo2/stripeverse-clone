@@ -45,6 +45,7 @@ const Help = lazy(() => import('@/pages/Help'));
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
 const UpdatePassword = lazy(() => import('@/pages/UpdatePassword'));
 const Pricing = lazy(() => import('@/pages/Pricing'));
+const Markets = lazy(() => import('@/pages/Markets'));
 import { Navigate } from 'react-router';
 const Checkout = lazy(() => import('@/pages/Checkout'));
 const SubscriptionTiers = lazy(() => import('@/pages/SubscriptionTiers'));
@@ -229,6 +230,7 @@ const AnimatedRoutes = () => {
         <Route path="/reset-password" element={<PageTransition><ResetPassword /></PageTransition>} />
         <Route path="/update-password" element={<PageTransition><UpdatePassword /></PageTransition>} />
         <Route path="/pricing" element={<PageTransition><Pricing /></PageTransition>} />
+        <Route path="/markets" element={<PageTransition><Markets /></PageTransition>} />
         <Route path="/subscription-tiers" element={<PageTransition><SubscriptionTiers /></PageTransition>} />
         <Route path="/checkout/*" element={<FeatureRouteGate feature="legacyCheckout" publicRoute><PageTransition><Checkout /></PageTransition></FeatureRouteGate>} />
         <Route path="/about" element={<PageTransition><About /></PageTransition>} />
