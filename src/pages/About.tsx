@@ -108,10 +108,53 @@ const About = () => {
           <p className="text-muted-foreground mb-4">
             BMaGlass Pay is a solo-founder company: Mabvuto Banda is the founder and the team. We say so plainly rather than presenting a larger organisation than exists.
           </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <Card>
+              <CardContent className="p-6">
+                <Award className="h-6 w-6 text-primary mb-3" />
+                <h3 className="font-semibold mb-1">Breez Time2Build Challenge 2025 winner</h3>
+                <p className="text-sm text-muted-foreground">
+                  Mabvuto Banda, a graduate of Zambia's inaugural Lusaka Lightning Developer Bootcamp, was among the winners of the global Breez Time2Build Challenge 2025 for an OBS Studio plugin enabling self-custodial Lightning donations from livestream viewers.{' '}
+                  <a
+                    href="https://bitcoinnews.africa/from-lightning-bootcamp-graduate-to-bitcoin-builder-mabvuto-bandas-path-with-bmaglass-pay-in-zambia/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    Read the Africa Bitcoin News profile
+                  </a>.
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-6">
+                <Users className="h-6 w-6 text-primary mb-3" />
+                <h3 className="font-semibold mb-1">Economics-first Bitcoin teaching</h3>
+                <p className="text-sm text-muted-foreground">
+                  Mabvuto teaches economics and Bitcoin at Bitcoin Zambia, on a simple principle: Bitcoin cannot be understood without basic economics first — money, inflation, scarcity and incentives before wallets and keys. Education is how users learn to tell real Bitcoin from scam coins.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
           <p className="text-muted-foreground">
             Interested in joining? Reach out via our{' '}
             <Link to="/contact" className="text-primary hover:underline">contact page</Link>.
           </p>
+        </section>
+
+        {/* BoZ readiness — honest gates, no licence claim */}
+        <section className="mb-12">
+          <h2 className="text-2xl font-semibold mb-4">Bank of Zambia readiness — where we honestly stand</h2>
+          <p className="text-muted-foreground leading-relaxed mb-4">
+            BMaGlass Pay holds no Bank of Zambia licence or authorisation today, and we do not claim otherwise. We are preparing for the Bank's regulatory sandbox and the virtual-asset service provider route under its directives, alongside payment-system authorisation under the National Payment Systems Act. Until the required approvals, partners and operational float are real, features that depend on them stay honestly disabled rather than simulated:
+          </p>
+          <ul className="list-disc pl-6 space-y-2 text-muted-foreground leading-relaxed">
+            <li>Custodial USD/USDT balances are built but disabled until custody arrangements, pool float and regulatory clearance are in place — no deposit address is shown while disabled.</li>
+            <li>Zambian bill payments stay gated off until a licensed aggregator contract, funded float and enablement are real; the service refuses honestly instead of debiting.</li>
+            <li>Send and Receive/Deposit are always visible; if a settlement pool cannot cover a send, the platform refuses plainly rather than pretending it settled.</li>
+            <li>Features are labelled Zambia only or Global so users can see exactly where each service works.</li>
+            <li>KYC is just-in-time — asked only when a feature requires it — with live-camera face capture and human review.</li>
+          </ul>
         </section>
 
         {/* Key facts — plain, quotable entity statements */}
