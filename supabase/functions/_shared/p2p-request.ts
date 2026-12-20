@@ -500,6 +500,168 @@ export const P2P_ACTIONS: Record<string, ActionSpec> = {
     build: () => ok({}),
   }),
 
+  // ── Global P2P (20261310): registry/ads/orders/disputes ────────
+  // Actor always from JWT; registry/country/rail truth lives in SQL.
+  global_create_payment_method: rpc({
+    rpc: "p2p_global_create_payment_method",
+    actorArg: "p_user_id",
+    entry: true,
+    build: (b) =>
+      collect({
+        p_rail_code: reqString(b, "rail_code", 60),
+        p_account_number: reqString(b, "account_number", 64),
+        p_account_name: reqString(b, "account_name", 120),
+        p_bank_name: optString(b, "bank_name", 120),
+      }),
+  }),
+  global_create_ad: rpc({
+    rpc: "p2p_global_create_ad",
+    actorArg: "p_owner_id",
+    entry: true,
+    build: (b) =>
+      collect({
+        p_side: reqString(b, "side", 20),
+        p_asset: reqString(b, "asset", 10),
+        p_country_code: reqString(b, "country_code", 2),
+        p_currency_code: reqString(b, "currency_code", 3),
+        p_price_type: reqString(b, "price_type", 20),
+        p_fixed_price: optNumber(b, "fixed_price", { min: 0 }),
+        p_margin_percent: optNumber(b, "margin_percent", { min: -50, max: 50 }),
+        p_total_amount_minor: optInt(b, "total_amount_minor", { min: 0 }),
+        p_min_order_fiat: optNumber(b, "min_order_fiat", { min: 0 }),
+        p_max_order_fiat: optNumber(b, "max_order_fiat", { min: 0 }),
+        p_payment_rail_codes: optStringArray(b, "payment_rail_codes"),
+        p_payment_window_minutes: optInt(b, "payment_window_minutes", { min: 1, max: 1440 }),
+        p_terms: optString(b, "terms", 2000),
+        p_min_counterparty_tier: optString(b, "min_counterparty_tier", 4),
+        p_min_counterparty_trades: optInt(b, "min_counterparty_trades", { min: 0 }),
+        p_auto_reply: optString(b, "auto_reply", 1000),
+        p_merchant_only: optBool(b, "merchant_only"),
+      }),
+  }),
+  global_create_order: rpc({
+    rpc: "p2p_global_create_order",
+    actorArg: "p_taker_id",
+    entry: true,
+    build: (b) =>
+      collect({
+        p_ad_id: reqUuid(b, "ad_id"),
+        p_fiat_amount: optNumber(b, "fiat_amount", { min: 0 }),
+        p_crypto_amount_minor: optInt(b, "crypto_amount_minor", { min: 0 }),
+        p_payment_method_id: reqUuid(b, "payment_method_id"),
+        p_rail_code: reqString(b, "rail_code", 60),
+        // p_index_price is NEVER read from the body: the dispatcher
+        // stamps it from the live price index (global_create_order).
+        p_idempotency_key: reqIdempotencyKey(b),
+      }),
+  }),
+  global_mark_paid: rpc({
+    rpc: "p2p_global_mark_paid",
+    actorArg: "p_buyer_id",
+    build: (b) =>
+      collect({
+        p_order_id: reqUuid(b, "order_id"),
+        p_rail_reference: reqString(b, "rail_reference", 120),
+        p_amount_sent: reqNumber(b, "amount_sent", { min: 0 }),
+        p_payer_name_attested: optString(b, "payer_name_attested", 120),
+        p_proof_file_hash: optString(b, "proof_file_hash", 128),
+        p_proof_storage_path: optString(b, "proof_storage_path", 500),
+        p_idempotency_key: reqIdempotencyKey(b),
+      }),
+  }),
+  global_release: rpc({
+    rpc: "p2p_global_release",
+    actorArg: "p_seller_id",
+    build: (b) =>
+      collect({
+        p_order_id: reqUuid(b, "order_id"),
+        p_received_amount: reqNumber(b, "received_amount", { min: 0 }),
+        p_checked_own_account: optBool(b, "checked_own_account"),
+        p_checked_full_amount: optBool(b, "checked_full_amount"),
+        p_checked_sender_name: optBool(b, "checked_sender_name"),
+        p_partial_minor: optInt(b, "partial_minor", { min: 0 }),
+        p_idempotency_key: reqIdempotencyKey(b),
+      }),
+  }),
+  global_cancel: rpc({
+    rpc: "p2p_global_cancel",
+    actorArg: "p_caller_id",
+    build: (b) =>
+      collect({
+        p_order_id: reqUuid(b, "order_id"),
+        p_reason: optString(b, "reason", 500),
+        p_idempotency_key: reqIdempotencyKey(b),
+      }),
+  }),
+  global_rate_order: rpc({
+    rpc: "p2p_global_rate_order",
+    actorArg: "p_rater_id",
+    build: (b) =>
+      collect({
+        p_order_id: reqUuid(b, "order_id"),
+        p_stars: (() => {
+          const v = b["stars"];
+          if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > 5) {
+            return fail("stars must be a whole number from 1 to 5");
+          }
+          return ok(v);
+        })(),
+        p_tags: optStringArray(b, "tags"),
+        p_comment: optString(b, "comment", 500),
+      }),
+  }),
+  global_open_appeal: rpc({
+    rpc: "p2p_global_open_appeal",
+    actorArg: "p_caller_id",
+    build: (b) =>
+      collect({
+        p_dispute_id: reqUuid(b, "dispute_id"),
+        p_grounds: reqString(b, "grounds", 4000),
+        p_idempotency_key: reqIdempotencyKey(b),
+      }),
+  }),
+  global_decide_appeal: rpc({
+    rpc: "p2p_global_decide_appeal",
+    actorArg: "p_admin_id",
+    admin: true,
+    build: (b) =>
+      collect({
+        p_appeal_id: reqUuid(b, "appeal_id"),
+        p_outcome: reqString(b, "outcome", 20),
+        p_notes: reqString(b, "notes", 4000),
+      }),
+  }),
+  global_set_registry: rpc({
+    rpc: "p2p_global_set_registry",
+    actorArg: "p_admin_id",
+    admin: true,
+    build: (b) =>
+      collect({
+        p_kind: reqString(b, "kind", 20),
+        p_code: reqString(b, "code", 60),
+        p_enabled: optBool(b, "enabled"),
+        p_reason: reqString(b, "reason", 1000),
+      }),
+  }),
+  global_set_merchant_tier: rpc({
+    rpc: "p2p_global_set_merchant_tier",
+    actorArg: "p_admin_id",
+    admin: true,
+    build: (b) =>
+      collect({
+        p_user_id: reqUuid(b, "user_id"),
+        p_tier: reqString(b, "tier", 20),
+        p_status: optString(b, "status", 20),
+        p_reason: optString(b, "reason", 1000),
+      }),
+  }),
+  global_limits: rpc({
+    rpc: "p2p_global_limits",
+    actorArg: "p_user_id",
+    build: (b) =>
+      collect({ p_currency_code: reqString(b, "currency_code", 3) }),
+  }),
+
   // ── Non-RPC actions (handled by the dispatcher itself) ──────────
   send_message: { kind: "message" },
   refresh_price_index: { kind: "cron" },

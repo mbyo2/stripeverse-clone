@@ -101,12 +101,18 @@ describe("actor invariant", () => {
     }
   });
 
-  it("only create_ad and create_order are kill-switch entry actions", () => {
+  it("only ad/order/payment-method creation are kill-switch entry actions", () => {
     const entries = Object.entries(req.P2P_ACTIONS as any)
       .filter(([, s]: any) => s.kind === "rpc" && s.entry)
       .map(([a]) => a)
       .sort();
-    expect(entries).toEqual(["create_ad", "create_order"]);
+    expect(entries).toEqual([
+      "create_ad",
+      "create_order",
+      "global_create_ad",
+      "global_create_order",
+      "global_create_payment_method",
+    ]);
   });
 
   it("admin actions are flagged for the dispatcher's role check", () => {
