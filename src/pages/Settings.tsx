@@ -91,7 +91,9 @@ const Settings = () => {
         const [profileRes, notifRes, twoFaRes] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', user.id).single(),
           supabase.from('notification_preferences').select('*').eq('user_id', user.id).maybeSingle(),
-          supabase.from('two_factor_auth').select('enabled').eq('user_id', user.id).maybeSingle(),
+          // RPC-only since 20261290: the table (and its secret) is
+          // not client-readable; get_2fa_status returns {enabled}.
+          (supabase as any).rpc('get_2fa_status'),
         ]);
 
         if (profileRes.data) {
@@ -116,7 +118,7 @@ const Settings = () => {
         }
 
         if (twoFaRes.data) {
-          setTwoFactorEnabled(twoFaRes.data.enabled);
+          setTwoFactorEnabled(!!twoFaRes.data.enabled);
         }
       } catch (error) {
         console.error('Error fetching settings:', error);

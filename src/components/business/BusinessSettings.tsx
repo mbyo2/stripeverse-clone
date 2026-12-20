@@ -160,7 +160,12 @@ export function BusinessSettings({ isOpen, onClose }: BusinessSettingsProps) {
             business_type: 'general',
             contact_info: contactInfo,
             address: address,
-            mobile_money_enabled: data.mobileMoney,
+            // Insert is pinned server-side (migration 20261290): a
+            // new merchant always starts pending with mobile money
+            // off until approved. The toggle takes effect on a later
+            // save (update path) once the account exists.
+            status: 'pending',
+            mobile_money_enabled: false,
           });
         if (error) throw error;
       }

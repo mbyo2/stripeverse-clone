@@ -84,11 +84,11 @@ serve(async (req) => {
     // Get the user's 2FA secret
     const { data: twoFactorData, error: fetchError } = await supabaseClient
       .from('two_factor_auth')
-      .select('secret, enabled')
+      .select('secret, enabled, pending_secret, pending_backup_codes')
       .eq('user_id', userId)
       .single();
 
-    if (fetchError || !twoFactorData?.secret) {
+    if (fetchError || (!twoFactorData?.secret && !twoFactorData?.pending_secret)) {
       throw new Error('2FA not set up');
     }
 
@@ -121,20 +121,23 @@ serve(async (req) => {
       throw new Error('Token already used. Please wait for a new token.');
     }
 
-    // Verify the token (check current and previous time windows for clock drift)
+    // Verify the token (check current and previous time windows for
+    // clock drift). A pending secret (enrolment/rotation, migration
+    // 20261290) is tried first — a match promotes it — and the live
+    // secret is still accepted for ordinary sign-in/step-up while a
+    // rotation is pending.
     const currentTime = Math.floor(Date.now() / 1000 / 30);
-    let isValid = false;
-
-    for (let i = -1; i <= 1; i++) {
-      // Workstream E: the old code called totp(secret, 30) here, which
-      // recomputes the CURRENT counter every iteration — the ±1 window
-      // was dead code. totpAt checks each window genuinely.
-      const expectedToken = await totpAt(twoFactorData.secret, currentTime + i);
-      if (token === expectedToken) {
-        isValid = true;
-        break;
+    const matchesSecret = async (candidate: string | null): Promise<boolean> => {
+      if (!candidate) return false;
+      for (let i = -1; i <= 1; i++) {
+        // Workstream E: totpAt checks each window genuinely (the old
+        // totp(secret, 30) loop compared the same code three times).
+        if (token === await totpAt(candidate, currentTime + i)) return true;
       }
-    }
+      return false;
+    };
+    const pendingMatches = await matchesSecret(twoFactorData.pending_secret);
+    const isValid = pendingMatches || await matchesSecret(twoFactorData.secret);
 
     // If valid, store used token to prevent replay attacks
     if (isValid) {
@@ -146,11 +149,26 @@ serve(async (req) => {
           used_at: new Date().toISOString()
         });
 
-      // Enable 2FA for the user if this is first successful verification
-      await supabaseClient
-        .from('two_factor_auth')
-        .update({ enabled: true })
-        .eq('user_id', userId);
+      // Promote a pending enrolment/rotation, or simply mark the
+      // live factor enabled on first successful verification.
+      if (pendingMatches) {
+        await supabaseClient
+          .from('two_factor_auth')
+          .update({
+            secret: twoFactorData.pending_secret,
+            backup_codes: twoFactorData.pending_backup_codes,
+            pending_secret: null,
+            pending_backup_codes: null,
+            enabled: true,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', userId);
+      } else {
+        await supabaseClient
+          .from('two_factor_auth')
+          .update({ enabled: true })
+          .eq('user_id', userId);
+      }
 
       // Log security event — Workstream E: NEVER log the token value
       // itself (the old code stored both attempted and valid codes in

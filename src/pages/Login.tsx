@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { Hash, Lock, Mail, MailCheck, Send } from "lucide-react";
+import { Hash, Lock, Mail, MailCheck, Send, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   authLinkErrorMessage,
@@ -48,6 +48,13 @@ const Login = () => {
   );
   const [showResend, setShowResend] = useState(() => linkError !== null);
   const [resendState, setResendState] = useState<ResendState>("idle");
+  // Second-factor step: set when AuthContext reports the password was
+  // right but an authenticator code is owed. The password-only
+  // session was already signed out there; this form re-submits
+  // email + password + code together, and cancelling simply drops
+  // back to the plain form (no session exists to clean up).
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
   // Set by AuthContext when a stored session turned out to be dead
   // (e.g. after a cache/site-data clear) and was ended cleanly: the
   // user lands here instead of on a dashboard error wall, and this
@@ -58,7 +65,15 @@ const Login = () => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const result = await signIn(email, password);
+    const result = await signIn(
+      email,
+      password,
+      twoFactorRequired ? twoFactorCode : undefined,
+    );
+    if (!result.ok && result.twoFactorRequired) {
+      setTwoFactorRequired(true);
+      setTwoFactorCode("");
+    }
     // The one failure this page can fix itself: the account exists
     // but its email was never confirmed. Offer the resend in place
     // instead of leaving the user at a dead end.
@@ -175,9 +190,55 @@ const Login = () => {
                     />
                   </div>
                 </div>
-                <Button type="submit" className="w-full h-12 text-base font-semibold" disabled={isLoading}>
-                  {isLoading ? "Signing in..." : "Log In"}
+                {twoFactorRequired && (
+                  <div className="space-y-2">
+                    <Label htmlFor="twoFactorCode" className="text-sm font-medium text-foreground">
+                      Authenticator code
+                    </Label>
+                    <div className="relative">
+                      <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                      <Input
+                        id="twoFactorCode"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        placeholder="6-digit code"
+                        value={twoFactorCode}
+                        onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        required
+                        autoFocus
+                        className="pl-10 h-12 rounded-lg border-border bg-background"
+                      />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Your password was correct. Enter the code from your authenticator app to finish signing in.
+                    </p>
+                  </div>
+                )}
+                <Button
+                  type="submit"
+                  className="w-full h-12 text-base font-semibold"
+                  disabled={isLoading || (twoFactorRequired && twoFactorCode.length !== 6)}
+                >
+                  {isLoading ? "Signing in..." : twoFactorRequired ? "Verify and Log In" : "Log In"}
                 </Button>
+                {twoFactorRequired && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full h-10"
+                    onClick={() => {
+                      // Cancel: no session is live (AuthContext signed
+                      // the password-only session out), so this only
+                      // resets the form to the plain password step.
+                      setTwoFactorRequired(false);
+                      setTwoFactorCode("");
+                      setPassword("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                )}
               </form>
 
               {showResend && (
