@@ -38,6 +38,12 @@ export const ConvertQuoteCard = () => {
 
   useEffect(() => {
     refresh();
+    // Dynamic quote: refresh every 15s while visible so the spot
+    // never sits static on screen (CEO report 2026-12-20).
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 15_000);
+    return () => window.clearInterval(id);
   }, [refresh]);
 
   const quote = spot ? quoteBtcUsdt(amount, direction, spot.price) : null;
