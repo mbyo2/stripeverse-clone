@@ -391,9 +391,11 @@ BEGIN
      OR (p_chain <> 'tron' AND v_tx !~ '^0x[0-9a-f]{64}$') THEN
     RAISE EXCEPTION 'invalid usdt deposit tx hash for chain %', p_chain;
   END IF;
-  IF COALESCE(p_required_confirmations, 0) < CASE p_chain
+  -- Parenthesized: bare CASE..THEN inside IF confuses the PL/pgSQL
+  -- condition scanner (first THEN ends the condition).
+  IF COALESCE(p_required_confirmations, 0) < (CASE p_chain
        WHEN 'ethereum' THEN 12 WHEN 'base' THEN 150 WHEN 'polygon' THEN 128
-       WHEN 'arbitrum' THEN 400 WHEN 'bsc' THEN 15 WHEN 'tron' THEN 19 END THEN
+       WHEN 'arbitrum' THEN 400 WHEN 'bsc' THEN 15 WHEN 'tron' THEN 19 END) THEN
     RAISE EXCEPTION 'usdt deposit required confirmations below chain minimum';
   END IF;
   IF p_amount_base_units IS NULL OR p_amount_base_units <= 0
