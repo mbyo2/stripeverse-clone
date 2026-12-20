@@ -170,3 +170,120 @@ describe("btc-onchain fix wiring (source pins)", () => {
     expect(migration).toContain("ADD COLUMN IF NOT EXISTS btc_deposit_scan_cursor");
   });
 });
+
+// ── P0-3: send safety on every rail ──────────────────────────────────
+describe("all-rail send safety (migration 20261292 pins)", () => {
+  const mig = read("supabase/migrations/20261292_send_safety_all_rails.sql");
+
+  it("one shared enforcer, triggers on every money-out table", () => {
+    expect(mig).toContain("CREATE OR REPLACE FUNCTION public._bmg_enforce_send_safety(");
+    for (const [trigger, table] of [
+      ["trg_enforce_send_safety", "public.btc_withdrawals"],
+      ["trg_enforce_send_safety_lightning", "public.lightning_payments"],
+      ["trg_enforce_send_safety_usdt", "public.usdt_withdrawals"],
+      ["trg_enforce_send_safety_paypal", "public.paypal_withdrawals"],
+      ["trg_enforce_send_safety_bank", "public.bank_withdrawals"],
+    ]) {
+      expect(mig).toContain(`CREATE TRIGGER ${trigger}`);
+      expect(mig).toContain(`BEFORE INSERT ON ${table}`);
+    }
+    // Inbound Lightning (deposits / LNURL-withdraw) is never gated.
+    expect(mig).toContain("WHEN (NEW.direction = 'outbound')");
+  });
+
+  it("per-rail thresholds + rail-scoped authorizations", () => {
+    expect(mig).toContain("step_up_threshold_usdt_micro");
+    expect(mig).toContain("step_up_threshold_fiat_cents");
+    expect(mig).toContain("step_up_threshold_zmw_ngwee");
+    expect(mig).toContain("ADD COLUMN IF NOT EXISTS rail text NOT NULL DEFAULT 'btc'");
+    expect(mig).toContain("sa.rail = p_rail");
+    // Single-use consumption cannot double-spend an authorization.
+    expect(mig).toContain("FOR UPDATE SKIP LOCKED");
+  });
+
+  it("authorize_send is rail-aware and old overloads are dropped", () => {
+    expect(mig).toContain("DROP FUNCTION IF EXISTS public.authorize_send(text, bigint, text);");
+    expect(mig).toContain("p_rail text DEFAULT 'btc'");
+    expect(mig).toContain(
+      "REVOKE ALL ON FUNCTION public.authorize_send(text, bigint, text, text) FROM PUBLIC, anon;",
+    );
+    expect(mig).toContain(
+      "GRANT EXECUTE ON FUNCTION public.authorize_send(text, bigint, text, text) TO authenticated;",
+    );
+  });
+
+  it("lightning reserve restated from 20261252 + send_destination, service-role only", () => {
+    expect(mig).toContain("p_send_destination TEXT DEFAULT NULL");
+    expect(mig).toContain("send_destination");
+    expect(mig).toContain(
+      "GRANT EXECUTE ON FUNCTION public.btc_reserve_lightning_send(UUID, TEXT, TEXT, BIGINT, TEXT, BIGINT, TEXT) TO service_role;",
+    );
+    expect(mig).toContain("FROM anon, authenticated;");
+    // The 20261252 VALUES fix is preserved (amount present).
+    expect(mig).toContain("(p_user_id, 'outbound', p_amount_sats, p_bolt11, p_payment_hash,");
+  });
+
+  it("destination semantics per rail", () => {
+    expect(mig).toContain("'ln:' || coalesce(NEW.payment_hash, '')");
+    expect(mig).toContain("'bank:' || coalesce(NEW.bank_account_id::text, '')");
+    expect(mig).toContain("round(NEW.amount * 100)::bigint");
+    expect(mig).toContain("NEW.amount_micro");
+  });
+});
+
+describe("all-rail send safety (client wiring pins)", () => {
+  it("lightning-service binds destinations server-side", () => {
+    const fn = read("supabase/functions/lightning-service/index.ts");
+    expect(fn).toContain("p_send_destination: `ln:${details.paymentHash}`");
+    expect(fn).toContain("p_send_destination: input.trim()");
+  });
+
+  it("every money-out form passes the gate before sending", () => {
+    const cases: Array<[string, string]> = [
+      ["src/components/bitcoin/LightningSend.tsx", '"lightning"'],
+      ["src/components/bitcoin/LnurlSend.tsx", '"lnurl"'],
+      ["src/components/wallet/CustodialUsdtCard.tsx", '"usdt"'],
+      ["src/components/wallet/PayPalWithdraw.tsx", '"paypal"'],
+      ["src/components/wallet/BankWithdraw.tsx", '"bank"'],
+    ];
+    for (const [file, rail] of cases) {
+      const src = read(file);
+      expect(src, file).toContain("useSendSafetyGate");
+      expect(src, file).toContain(`safetyGate.pass(`);
+      expect(src, file).toContain(rail);
+      expect(src, file).toContain("StepUpCodeField");
+    }
+  });
+
+  it("LNURL-withdraw (inbound) is not gated", () => {
+    const src = read("src/components/bitcoin/LnurlSend.tsx");
+    const claim = src.slice(src.indexOf("const claimWithdraw"));
+    expect(claim).not.toContain("safetyGate.pass");
+  });
+});
+
+describe("exact minor-unit conversion for the gate", () => {
+  it("converts USDT and fiat strings exactly", async () => {
+    const { usdtAmountToMicro, fiatAmountToCents } = await import(
+      "../../src/lib/sendSafety"
+    );
+    expect(usdtAmountToMicro("100")).toBe(100_000_000);
+    expect(usdtAmountToMicro("0.000001")).toBe(1);
+    expect(usdtAmountToMicro("12.34")).toBe(12_340_000);
+    expect(fiatAmountToCents("2700")).toBe(270_000);
+    expect(fiatAmountToCents("10.5")).toBe(1050);
+    expect(fiatAmountToCents("0.01")).toBe(1);
+  });
+
+  it("refuses unparseable or over-precise amounts (never rounds)", async () => {
+    const { usdtAmountToMicro, fiatAmountToCents } = await import(
+      "../../src/lib/sendSafety"
+    );
+    expect(usdtAmountToMicro("1.0000001")).toBeNull();
+    expect(fiatAmountToCents("1.001")).toBeNull();
+    expect(fiatAmountToCents("abc")).toBeNull();
+    expect(fiatAmountToCents("-5")).toBeNull();
+    expect(fiatAmountToCents("0")).toBeNull();
+    expect(fiatAmountToCents("")).toBeNull();
+  });
+});

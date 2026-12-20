@@ -27,6 +27,11 @@ import {
   PAYOUT_MIN_AMOUNT,
   ZMW_PAYOUT_MESSAGE,
 } from "@/utils/paypalPayout";
+import {
+  StepUpCodeField,
+  useSendSafetyGate,
+} from "@/components/security/SendSafetyGate";
+import { fiatAmountToCents } from "@/lib/sendSafety";
 
 interface WalletLike {
   id: string;
@@ -84,6 +89,7 @@ const PayPalWithdraw = ({ wallet }: { wallet: WalletLike | null }) => {
     settings?.paypal_payout_fee_percent ?? PAYPAL_PAYOUT_FEE_PERCENT_DEFAULT,
   );
 
+  const safetyGate = useSendSafetyGate();
   const [email, setEmail] = useState("");
   const [amount, setAmount] = useState("");
 
@@ -360,8 +366,17 @@ const PayPalWithdraw = ({ wallet }: { wallet: WalletLike | null }) => {
           </div>
         </div>
       )}
+      {safetyGate.stepUpNeeded && <StepUpCodeField gate={safetyGate} />}
       <Button
-        onClick={() => createMutation.mutate()}
+        onClick={async () => {
+          // Send-safety gate (migration 20261292): allowlist +
+          // step-up bound to the recipient email + amount in cents.
+          const cents = fiatAmountToCents(amount);
+          if (cents === null) return;
+          if (await safetyGate.pass(email.trim(), cents, "paypal")) {
+            createMutation.mutate();
+          }
+        }}
         className="w-full h-12 rounded-full text-base font-semibold"
         disabled={
           !payoutsEnabled ||

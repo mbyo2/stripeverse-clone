@@ -14,6 +14,10 @@ import {
   type LnurlIntent,
 } from "@/lib/unifiedSendInput";
 import { Zap, Loader2, Send } from "lucide-react";
+import {
+  StepUpCodeField,
+  useSendSafetyGate,
+} from "@/components/security/SendSafetyGate";
 
 /**
  * Custodial Lightning SEND — pay a bolt11 invoice from the custodial
@@ -45,6 +49,7 @@ import { Zap, Loader2, Send } from "lucide-react";
 type DecodedInvoice = {
   amount_sats: number;
   description: string | null;
+  payment_hash: string | null;
   expires_at: string | null;
 };
 
@@ -86,6 +91,7 @@ export function LightningSend({
   const [decoding, setDecoding] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<SendResult | null>(null);
+  const safetyGate = useSendSafetyGate();
   const idemKeyRef = useRef<string>("");
   const pollRef = useRef<number | null>(null);
 
@@ -242,6 +248,20 @@ export function LightningSend({
           `This invoice is ${decoded.amount_sats.toLocaleString()} sats, but only ${wallet.available_sats.toLocaleString()} sats are available.`,
         variant: "destructive",
       });
+      return;
+    }
+    // Send-safety gate (migration 20261292): allowlist + step-up,
+    // bound to this exact invoice by payment hash. The server
+    // trigger on lightning_payments is the hard backstop.
+    if (!decoded.payment_hash) {
+      toast({
+        title: "Couldn't read that invoice",
+        description: "That invoice is missing its payment reference — ask for a fresh one. Nothing was sent.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!(await safetyGate.pass(`ln:${decoded.payment_hash}`, decoded.amount_sats, "lightning"))) {
       return;
     }
     setSending(true);
@@ -404,6 +424,7 @@ export function LightningSend({
             </p>
           )}
         </div>
+        {safetyGate.stepUpNeeded && <StepUpCodeField gate={safetyGate} />}
         <Button className="w-full" onClick={pay} disabled={sending}>
           {sending
             ? <Loader2 className="h-4 w-4 animate-spin mr-2" />
