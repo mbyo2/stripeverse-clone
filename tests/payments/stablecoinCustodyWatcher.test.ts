@@ -1,7 +1,8 @@
 // Stablecoin custody/watcher hardening (2026-12-20, stream A):
 // account-XPUB validation, reorg classification, Tron multi-transfer
 // idempotency, sweep/gas-float planning, registry honesty (USDC
-// planned, Solana blocked, Tron USDC unsupported). Pure core only —
+// gated (watcher built, flag off), Solana blocked, Tron USDC
+// unsupported). Pure core only —
 // no network, no secrets, custodial flags untouched.
 
 import { describe, expect, it } from "vitest";
@@ -199,9 +200,9 @@ describe("stablecoin registry honesty", () => {
     expect(live.every((d) => d.asset === "USDT")).toBe(true);
   });
 
-  it("USDC EVM planned (BSC 18dp Binance-Peg), Tron USDC unsupported", () => {
+  it("USDC EVM gated (BSC 18dp Binance-Peg), Tron USDC unsupported", () => {
     for (const chain of ["ethereum", "base", "polygon", "arbitrum", "bsc"]) {
-      expect(find("USDC", chain).status).toBe("planned");
+      expect(find("USDC", chain).status).toBe("gated");
     }
     expect(find("USDC", "bsc").decimals).toBe(18);
     expect(find("USDC", "bsc").deployment).toMatch(/Binance-Peg/);
