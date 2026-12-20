@@ -315,9 +315,9 @@ function SelfCustodyWallet() {
   // display. Display-only: a failure leaves the sats figures untouched
   // and never blocks any wallet operation.
   useEffect(() => {
-    if (!showFiat || btcUsd !== null) return;
+    if (!showFiat) return;
     let cancelled = false;
-    (async () => {
+    const load = async () => {
       try {
         const res = await fetch("https://api.coinbase.com/v2/prices/BTC-USD/spot", {
           signal: AbortSignal.timeout(8000),
@@ -329,11 +329,19 @@ function SelfCustodyWallet() {
       } catch {
         // Price unavailable: sats figures are shown alone.
       }
-    })();
+    };
+    void load();
+    // Dynamic: refresh spot every 30s while visible — previously
+    // fetch-once froze fiat equivalents for the page's life
+    // (CEO report 2026-12-20).
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 30_000);
     return () => {
       cancelled = true;
+      window.clearInterval(id);
     };
-  }, [showFiat, btcUsd]);
+  }, [showFiat]);
 
   const account = useMemo(
     () => (session.mnemonic ? accountFromMnemonic(session.mnemonic) : null),
