@@ -175,7 +175,7 @@ describe("source pins: segregation / transfers / registration", () => {
     const retries = read("../../supabase/functions/process-webhook-retries/index.ts");
     expect(retries).toContain("developer_webhook_deliveries");
     expect(retries).toContain("webhookSignatureHeader");
-    const mig = read("../../supabase/migrations/20261290_developer_webhook_retry_queue.sql");
+    const mig = read("../../supabase/migrations/20261293_developer_webhook_retry_queue.sql");
     expect(mig).toContain("next_retry_at");
     expect(mig).toContain("environment");
   });

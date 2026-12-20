@@ -1,4 +1,4 @@
--- 20261290: developer webhook retry queue + environment segregation
+-- 20261293: developer webhook retry queue + environment segregation
 -- (world-release fix wave D, 2026-12-20).
 --
 -- payment_link.paid (and every developer event) was at-most-once
