@@ -73,8 +73,10 @@ const logStep = (step: string, details?: any) => {
 //     key held only as an edge-function secret, so the owner can
 //     view it again via manage-virtual-card after re-auth.
 //   * The CMS returns no CVV at issuance, so none is claimed.
-// When MASTERCARD_ENV is not set, the local interim path below runs
-// exactly as before.
+// When MASTERCARD_ENV is not set (or the provider is not mastercard)
+// the function refuses 503 not_configured — the dead local
+// number-generation code was deleted 2026-12-20 (fix wave D) so it
+// can never be re-enabled by accident.
 function processingConfig(): MastercardProcessingConfig {
   return {
     env: Deno.env.get("MASTERCARD_ENV") === "production" ? "production" : "sandbox",
@@ -446,11 +448,9 @@ serve(async (req) => {
       throw new Error("Invalid card name");
     }
     
-    // 'bmaglass' is the internal issuance provider: platform-generated
-    // wallet cards, not issuer/network-backed (the UI presents them
-    // as "BMaGlass Virtual Card"). The network values stay accepted
-    // for the provider-issuance path above (Mastercard Processing,
-    // gated on MASTERCARD_ENV) and for legacy clients.
+    // Provider values stay accepted for the provider-issuance path
+    // (Mastercard Processing, gated on MASTERCARD_ENV); every other
+    // combination refuses below — no locally generated card exists.
     if (!['bmaglass', 'visa', 'mastercard', 'amex'].includes(schema.provider)) {
       throw new Error("Invalid provider");
     }
@@ -514,7 +514,7 @@ serve(async (req) => {
     }
 
     // Anti-fake hard bar (2026-12-15): without a connected card
-    // issuer, the code below invented a card number locally and
+    // issuer, the old code invented a card number locally and
     // presented it as an active virtual card. Help copy admits such
     // internal cards cannot be used for purchases anywhere, yet
     // funding debited real wallet money into them. Refuse plainly
@@ -529,118 +529,6 @@ serve(async (req) => {
       }),
       { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-
-    // Generate card details
-    const { data: cardNumberData, error: cardNumberError } = await supabaseClient
-      .rpc('generate_card_number');
-    
-    if (cardNumberError) {
-      logStep("Error generating card number", cardNumberError);
-      throw new Error("Failed to generate card number");
-    }
-
-    const cardNumber = cardNumberData;
-    const maskedNumber = await supabaseClient
-      .rpc('mask_card_number', { card_number: cardNumber });
-
-    // Generate CVV and expiry. The CVV is revealed in this
-    // function's creation response below and is NEVER logged and
-    // NEVER stored in plaintext (audit CVV hygiene): the live
-    // virtual_cards table has no cvv or card_number column —
-    // verified against information_schema 2026-10-23. Since the
-    // card vault (migration 20261116), the PAN+CVV pair is ALSO
-    // stored as an AES-256-GCM envelope whose key exists only as
-    // the CARD_VAULT_KEY edge-function secret, so the owner can
-    // view the details again later through manage-virtual-card
-    // after password re-auth. Without a configured vault key the
-    // card falls back to the pre-vault behaviour: reveal once at
-    // creation, masked number + expiry only in the row.
-    // CVV from the platform CSPRNG — never Math.random for a credential
-    // value (key-security audit 2026-11-23: weak-randomness class).
-    const cvvWord = crypto.getRandomValues(new Uint32Array(1))[0];
-    const cvv = (100 + (cvvWord % 900)).toString();
-    const vaultKey = cardVaultKeyFromEnv();
-    const envelope: VaultEnvelope | null = vaultKey
-      ? await encryptCardDetails({ pan: cardNumber, cvv }, vaultKey)
-      : null;
-    // Live expiry_date is a DATE: 3 years out, last day of that month.
-    const now = new Date();
-    const expiryYear = now.getUTCFullYear() + 3;
-    const expiryMonth = now.getUTCMonth(); // 0-based
-    const expiryDate = new Date(Date.UTC(expiryYear, expiryMonth + 1, 0))
-      .toISOString()
-      .slice(0, 10); // YYYY-MM-DD
-    const expiry = `${String(expiryMonth + 1).padStart(2, "0")}/${String(expiryYear).slice(-2)}`;
-
-    logStep("Generated card details", { cardNumber: maskedNumber.data });
-
-    // Create virtual card in database — exactly the live columns
-    // (verified 2026-10-23): no card_number, no cvv; wallet_id,
-    // balance, currency and status are NOT NULL live, so they are
-    // set explicitly rather than relying on defaults.
-    const { data: newCard, error: createError } = await supabaseClient
-      .from('virtual_cards')
-      .insert({
-        user_id: user.id,
-        wallet_id: cardWallet.id,
-        name: name,
-        masked_number: maskedNumber.data,
-        expiry_date: expiryDate,
-        balance: 0,
-        currency: cardWallet.currency,
-        status: 'active',
-        provider: provider,
-        card_type: cardType,
-        daily_limit: dailyLimit,
-        monthly_limit: monthlyLimit,
-        transaction_limit: transactionLimit,
-        online_transactions: allowOnline,
-        international_transactions: allowInternational,
-        ...(envelope
-          ? {
-              details_ciphertext: envelope.ciphertext,
-              details_iv: envelope.iv,
-              vault_key_version: envelope.keyVersion,
-            }
-          : {}),
-      })
-      .select()
-      .single();
-
-    if (createError) {
-      logStep("Error creating card", createError);
-      throw new Error("Failed to create virtual card");
-    }
-
-    logStep("Virtual card created successfully", { cardId: newCard.id });
-
-    return new Response(JSON.stringify({
-      success: true,
-      issuance: "local",
-      card: {
-        id: newCard.id,
-        name: newCard.name,
-        masked_number: newCard.masked_number,
-        status: newCard.status,
-        provider: newCard.provider,
-        balance: newCard.balance,
-        created_at: newCard.created_at,
-        // Creation reveal: the full number, CVV and expiry are
-        // returned here, in the creation response to the
-        // authenticated owner. Neither secret is stored in plaintext
-        // anywhere (the live table has no column for them); when the
-        // vault is configured they are kept only as an encrypted
-        // envelope and can be shown again via manage-virtual-card
-        // after the owner re-enters their password.
-        card_number: cardNumber,
-        cvv: cvv,
-        expiry_date: expiryDate,
-        expiry: expiry
-      }
-    }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
@@ -659,7 +547,6 @@ serve(async (req) => {
       "Invalid card type",
       "Failed to resolve wallet for card",
       "Wallet is not active",
-      "Failed to generate card number",
       "Failed to create virtual card",
     ]);
     

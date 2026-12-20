@@ -29,6 +29,9 @@ import {
 } from "../_shared/usdt-server.ts";
 
 const CRAFTED = [
+  "Cannot enable deposits: both USDT_EVM_XPUB and USDT_TRON_XPUB must be configured first.",
+  "Cannot enable withdrawals: at least one chain pool needs a hot wallet address, a non-zero withdraw fee and an observed balance above zero.",
+  "Cannot enable convert: the observed USDT pool is empty.",
   "Unknown network.",
   "That hot wallet address is not valid for this network.",
   "Unknown action.",
@@ -138,6 +141,40 @@ serve(async (req) => {
       const clean: Record<string, unknown> = {};
       for (const key of allowed) {
         if (key in patch) clean[key] = patch[key];
+      }
+      // Enable-flag preconditions (fat-finger guardrails): flipping a
+      // flag on must never outrun the machinery behind it. Turning a
+      // flag OFF is always allowed.
+      if (clean.deposits_enabled === true && !(evmXpubConfigured() && tronXpubConfigured())) {
+        throw new Error(
+          "Cannot enable deposits: both USDT_EVM_XPUB and USDT_TRON_XPUB must be configured first.",
+        );
+      }
+      if (clean.withdrawals_enabled === true || clean.convert_enabled === true) {
+        const { data: pools } = await admin
+          .from("usdt_pools")
+          .select("chain, hot_wallet_address, observed_balance_micro, withdraw_fee_micro");
+        const rows = pools ?? [];
+        if (clean.withdrawals_enabled === true) {
+          const ready = rows.some((r: any) =>
+            r.hot_wallet_address &&
+            Number(r.withdraw_fee_micro) > 0 &&
+            Number(r.observed_balance_micro) > 0
+          );
+          if (!ready) {
+            throw new Error(
+              "Cannot enable withdrawals: at least one chain pool needs a hot wallet address, a non-zero withdraw fee and an observed balance above zero.",
+            );
+          }
+        }
+        if (clean.convert_enabled === true) {
+          const totalObserved = rows.reduce(
+            (sum: number, r: any) => sum + Number(r.observed_balance_micro ?? 0), 0,
+          );
+          if (!(totalObserved > 0)) {
+            throw new Error("Cannot enable convert: the observed USDT pool is empty.");
+          }
+        }
       }
       const { data, error } = await admin.rpc("usdt_update_config", {
         p_patch: clean,

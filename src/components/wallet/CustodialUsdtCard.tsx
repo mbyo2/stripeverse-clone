@@ -207,12 +207,19 @@ export default function CustodialUsdtCard() {
                     </SelectContent>
                   </Select>
                 </div>
-                {family?.status === "not_configured" && (
+                {(family?.status === "not_configured" || family?.status === "not_enabled") && (
                   <p className="text-sm text-muted-foreground">
                     {family.message}
                   </p>
                 )}
-                {address && chain && (
+                {!info.config.deposits_enabled && (
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
+                    Deposits are opening soon. No deposit address is shown
+                    until deposits are enabled — please do not send USDT
+                    yet, as withdrawals are not open either.
+                  </div>
+                )}
+                {info.config.deposits_enabled && address && chain && (
                   <div className="flex flex-col sm:flex-row gap-4">
                     <div className="rounded-lg bg-white p-3 self-start">
                       <QRCodeSVG value={address} size={168} />
@@ -245,12 +252,6 @@ export default function CustodialUsdtCard() {
                           credited after {chain.required_confirmations}{" "}
                           confirmations.
                         </li>
-                        {!info.config.deposits_enabled && (
-                          <li className="text-amber-600 dark:text-amber-400">
-                            Deposits are not open yet — please wait for the
-                            launch announcement before sending.
-                          </li>
-                        )}
                       </ul>
                     </div>
                   </div>

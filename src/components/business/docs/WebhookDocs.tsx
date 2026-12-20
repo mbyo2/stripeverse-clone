@@ -42,10 +42,11 @@ export function WebhookDocs() {
         <div>
           <p className="font-medium mb-2">Verifying a delivery</p>
           <p className="text-muted-foreground">
-            Each delivery carries <code>X-BMaGlass-Signature: sha256=&lt;hex&gt;</code> — HMAC-SHA256 of the
-            exact request body, keyed with your endpoint secret — plus <code>X-BMaGlass-Event</code> and
-            <code> X-BMaGlass-Delivery</code> headers. Verify before trusting the payload; both SDKs ship a
-            verification helper (<code>verifyWebhookSignature</code> / <code>verify_webhook_signature</code>).
+            Each delivery carries <code>X-BMaGlass-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code> — HMAC-SHA256
+            of <code>&lt;t&gt;.&lt;exact request body&gt;</code>, keyed with your endpoint secret — plus
+            <code> X-BMaGlass-Event</code> and <code>X-BMaGlass-Delivery</code> headers. Verify the signature
+            AND reject <code>t</code> more than 5 minutes from your clock (replay window) before trusting
+            the payload. Dedupe on the event <code>id</code>: delivery is at-least-once with retries.
           </p>
           <pre className="bg-muted p-4 rounded-lg overflow-x-auto">{`{ "id": "evt_…", "type": "transaction.completed",
   "created": "2026-10-26T00:00:00.000Z",
@@ -55,9 +56,9 @@ export function WebhookDocs() {
           <p className="font-medium mb-2">Delivery log</p>
           <p className="text-muted-foreground">
             Every attempt is recorded (status, HTTP response, error) and readable via
-            <code> GET /webhook-deliveries</code> or on the API page. Deliveries are attempted once per
-            event today — there is no automatic retry schedule for developer webhooks yet, so return a
-            2xx promptly and reconcile from the log.
+            <code> GET /webhook-deliveries</code> or on the API page. Failed deliveries retry automatically
+            with exponential backoff (up to 5 attempts) — return a 2xx promptly, dedupe on the event id,
+            and reconcile from the log.
           </p>
         </div>
       </CardContent>

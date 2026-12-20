@@ -193,6 +193,13 @@ export async function notifyMerchantWebhooks(
       // exactly as the pre-shared version did — never fail the
       // notification for it.
       const signature = hook.secret ? await merchantWebhookSignature(hook.secret, body) : "";
+      // Timestamped signature alongside the legacy body-only one:
+      // receivers verify t=<unix>,v1=HMAC(secret, t.body) and reject
+      // outside a 5-minute window (replay protection).
+      const sigT = Math.floor(Date.now() / 1000);
+      const sigV1 = hook.secret
+        ? (await merchantWebhookSignature(hook.secret, `${sigT}.${body}`)).replace(/^sha256=/, "")
+        : "";
       let deliveryStatus = "failed";
       let responseStatus: number | null = null;
       try {
@@ -201,8 +208,11 @@ export async function notifyMerchantWebhooks(
           headers: {
             "Content-Type": "application/json",
             "X-Webhook-Signature": signature,
+            "X-Webhook-Signature-Timestamped": sigV1 ? `t=${sigT},v1=${sigV1}` : "",
+            "X-Webhook-Timestamp": String(sigT),
           },
           body,
+          redirect: "manual",
           signal: AbortSignal.timeout(10_000),
         });
         responseStatus = res.status;

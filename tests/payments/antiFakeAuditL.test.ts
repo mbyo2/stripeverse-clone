@@ -44,9 +44,10 @@ describe("debit without settlement is refused", () => {
   it("virtual cards: no locally invented PAN, no funding an unspendable card", () => {
     const create = read("../../supabase/functions/create-virtual-card/index.ts");
     const refusal = create.indexOf("not connected to a card issuer yet");
-    const generate = create.indexOf("rpc('generate_card_number')");
     expect(refusal).toBeGreaterThan(-1);
-    expect(refusal).toBeLessThan(generate);
+    // Fix wave D: dead local-generation code deleted outright.
+    expect(create).not.toContain("generate_card_number");
+    expect(create).not.toContain('issuance: "local"');
     const fund = read("../../supabase/functions/fund-virtual-card/index.ts");
     expect(fund).toContain('card.provider === "mastercard"');
     expect(fund).toContain("No money was taken from your wallet");

@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0'
+import { assertSafeWebhookUrl } from '../_shared/url-guard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -87,6 +88,11 @@ Deno.serve(async (req) => {
         status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
+    try { assertSafeWebhookUrl(merchant.webhook_url) } catch {
+      return new Response(JSON.stringify({ error: 'Webhook URL host not allowed' }), {
+        status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
     const encoder = new TextEncoder()
     const key = await crypto.subtle.importKey(
       'raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
@@ -94,6 +100,9 @@ Deno.serve(async (req) => {
     const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(payloadStr))
     const signature = 'sha256=' + Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('')
 
+    const sigT = Math.floor(Date.now() / 1000)
+    const sigV1Buf = await crypto.subtle.sign('HMAC', key, encoder.encode(`${sigT}.${payloadStr}`))
+    const signatureTimestamped = `t=${sigT},v1=` + Array.from(new Uint8Array(sigV1Buf)).map(b => b.toString(16).padStart(2, '0')).join('')
     // Attempt delivery with retry
     let lastError = ''
     let delivered = false
@@ -108,12 +117,14 @@ Deno.serve(async (req) => {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-BMGlass-Signature': signature,
+            'X-BMGlass-Signature': signatureTimestamped,
+            'X-BMGlass-Signature-Legacy': signature,
             'X-BMGlass-Event': event_type,
             'X-BMGlass-Timestamp': webhookPayload.timestamp,
             'X-BMGlass-Delivery': webhookPayload.event_id,
           },
           body: payloadStr,
+          redirect: 'manual',
           signal: controller.signal,
         })
 

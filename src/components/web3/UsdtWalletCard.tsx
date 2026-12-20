@@ -113,16 +113,29 @@ export const UsdtWalletCard = () => {
     query: { enabled: !!txHash },
   });
 
+  // receipt.isSuccess only means the receipt was FETCHED — a reverted
+  // transfer also produces a receipt (status: "reverted"). Branch on
+  // the receipt status itself, never on fetch success.
+  const receiptStatus = receipt.data?.status;
   useEffect(() => {
-    if (receipt.isSuccess && txHash) {
+    if (!txHash || !receiptStatus) return;
+    if (receiptStatus === "success") {
       toast.success("USDT transfer confirmed on-chain.");
       setAmount("");
       setRecipient("");
       setConfirming(false);
       balances.refetch();
+    } else {
+      // Reverted on-chain (e.g. issuer freeze, execution out-of-gas):
+      // say so plainly and PRESERVE the form so the user can retry.
+      toast.error(
+        "USDT transfer reverted on-chain — no USDT moved. Check the explorer link, then try again.",
+      );
+      setConfirming(false);
+      balances.refetch();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [receipt.isSuccess, txHash]);
+  }, [receiptStatus, txHash]);
 
   const copyAddress = async () => {
     if (!address) return;
@@ -477,9 +490,11 @@ export const UsdtWalletCard = () => {
                   {txHash.slice(0, 10)}…{txHash.slice(-8)}
                   <ExternalLink className="h-3 w-3" />
                 </a>{" "}
-                {receipt.isSuccess
+                {receiptStatus === "success"
                   ? "— confirmed."
-                  : receipt.isError
+                  : receiptStatus === "reverted"
+                    ? "— reverted on-chain; no USDT moved."
+                    : receipt.isError
                     ? "— confirmation could not be read here; check the explorer link."
                     : "— pending confirmation."}
               </p>

@@ -19,7 +19,7 @@ const BASE = "https://hhxwwozpvgktuqutfkhc.supabase.co/functions/v1/developer-ap
 const ENDPOINTS = [
   { method: "GET", path: "/wallets", scope: "wallets:read", desc: "List your wallets and balances" },
   { method: "GET", path: "/transactions", scope: "transactions:read", desc: "Recent transactions (limit 1–100)" },
-  { method: "POST", path: "/transfers", scope: "transfers:write", desc: "Wallet-to-wallet transfer — live keys only, 1.5% fee charged on top, Idempotency-Key supported" },
+  { method: "POST", path: "/transfers", scope: "transfers:write", desc: "Wallet-to-wallet transfer — live keys only, 1.5% fee charged on top, Idempotency-Key REQUIRED" },
   { method: "GET", path: "/payment-links", scope: "payment_links:read", desc: "List your payment links — each carries its fee_payer plus the computed fee_amount, buyer_total and seller_receives" },
   { method: "POST", path: "/payment-links", scope: "payment_links:write", desc: "Create a payment link — a sandbox key creates a sandbox link (settled only through simulate-payment), a production key a live one; optional fee_payer ('seller' | 'buyer') overrides your account default for this link" },
   { method: "GET", path: "/payment-links/{id}/attempts", scope: "payment_links:read", desc: "A link's Bitcoin payment attempts — quote, sats received and status per attempt" },
@@ -27,11 +27,11 @@ const ENDPOINTS = [
   { method: "GET", path: "/bitcoin/balance", scope: "bitcoin:read", desc: "Custodial Bitcoin balance (sats)" },
   { method: "GET", path: "/bitcoin/deposit-address", scope: "bitcoin:read", desc: "The custodial deposit address already issued to your account in the app" },
   { method: "POST", path: "/bitcoin/quote", scope: "bitcoin:read", desc: "60-second BTC buy/sell quote at the app's 1.5% fee — quote only, execution stays in the app" },
-  { method: "GET", path: "/webhooks", scope: "any valid key", desc: "List your webhook endpoints (secrets are never returned)" },
-  { method: "POST", path: "/webhooks", scope: "any valid key", desc: "Register an HTTPS webhook endpoint — signing secret shown once" },
-  { method: "DELETE", path: "/webhooks/{id}", scope: "any valid key", desc: "Deactivate a webhook endpoint" },
-  { method: "POST", path: "/webhooks/{id}/test", scope: "any valid key", desc: "Send a signed webhook.test event and log the delivery" },
-  { method: "GET", path: "/webhook-deliveries", scope: "any valid key", desc: "Delivery log: status, HTTP response and error per attempt" },
+  { method: "GET", path: "/webhooks", scope: "webhooks:read", desc: "List your webhook endpoints (secrets are never returned)" },
+  { method: "POST", path: "/webhooks", scope: "webhooks:write", desc: "Register an HTTPS webhook endpoint — signing secret shown once" },
+  { method: "DELETE", path: "/webhooks/{id}", scope: "webhooks:write", desc: "Deactivate a webhook endpoint" },
+  { method: "POST", path: "/webhooks/{id}/test", scope: "webhooks:write", desc: "Send a signed webhook.test event and log the delivery" },
+  { method: "GET", path: "/webhook-deliveries", scope: "webhooks:read", desc: "Delivery log: status, HTTP response and error per attempt" },
 ];
 
 const EVENTS = ["transaction.completed", "payment_link.created", "payment_link.paid", "invoice.created", "invoice.paid", "mobile_money.collection.completed", "webhook.test"];
@@ -97,10 +97,13 @@ export default function Developers() {
           <CardContent className="space-y-3 text-sm">
             <p>Register an HTTPS endpoint and subscribe to the events that really occur:</p>
             <div className="flex flex-wrap gap-2">{EVENTS.map((ev) => <Badge key={ev} variant="secondary" className="font-mono">{ev}</Badge>)}</div>
-            <p>Every delivery is signed with HMAC-SHA256 over the exact request body. Verify the
-              <code> X-BMaGlass-Signature</code> header (<code>sha256=&lt;hex&gt;</code>) with your endpoint's
-              secret — the SDKs ship a verification helper. Every attempt is written to the delivery log,
-              visible on the API page and via <code>GET /webhook-deliveries</code>.</p>
+            <p>Every delivery is signed HMAC-SHA256 over <code>&lt;t&gt;.&lt;body&gt;</code>. Verify the
+              <code> X-BMaGlass-Signature</code> header (<code>t=&lt;unix&gt;,v1=&lt;hex&gt;</code>) with your
+              endpoint's secret and reject deliveries whose <code>t</code> is more than 5 minutes from your
+              clock — that is the replay window. Unknown event names are rejected at registration; an empty
+              subscription receives nothing. Failed deliveries retry with backoff (up to 5 attempts) and
+              every attempt is written to the delivery log, visible on the API page and via
+              <code> GET /webhook-deliveries</code> (segregated per environment).</p>
             <p>When a buyer pays a <em>payment link</em>, <code>payment_link.paid</code> fires at settlement —
               exactly once per payment — carrying the link code, amount, currency, the settlement
               transaction id and the link's merchant-supplied reference/metadata, so a shop connector can

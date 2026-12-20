@@ -4,9 +4,8 @@
 // `Authorization: Bearer <key>`). Keys live in public.api_keys as
 // SHA-256 hashes (created by generate-api-key, shown once, rotated by
 // rotate-api-key, revoked by revoke-api-key). Scopes on the key gate
-// each route; an empty scope list means the key was created before
-// scopes were offered and is treated as read-only (wallets:read,
-// transactions:read, payment_links:read, bitcoin:read).
+// each route; an empty scope list grants nothing (re-issue the key
+// with explicit scopes).
 //
 // Routing: the resource is the path segment after the function name,
 // e.g. POST /functions/v1/developer-api/transfers. A `?resource=`
@@ -60,8 +59,9 @@
 //                           when the create or a status poll through
 //                           this API observes the settlement)
 //   webhook.test          — sent by POST /webhooks/{id}/test
-// Deliveries are HMAC-SHA256 signed (header X-BMaGlass-Signature:
-// sha256=<hex> over the exact request body) and every attempt is logged
+// Deliveries are signed HMAC-SHA256 over `<t>.<body>` (header
+// X-BMaGlass-Signature: t=<unix>,v1=<hex>; receivers reject t outside
+// a 5-minute window) and every attempt is logged
 // in public.developer_webhook_deliveries. The dispatcher itself lives
 // in ../_shared/developer-webhooks.ts so every emitter signs, filters
 // subscriptions and logs identically.
@@ -96,6 +96,7 @@ import {
   type Environment,
 } from "../_shared/connector-config.ts";
 import { validateFiatAmount } from "../_shared/fiat-amount.ts";
+import { assertSafeWebhookUrl } from "../_shared/url-guard.ts";
 import { withinLimit } from "../_shared/rate-limit.ts";
 import {
   MOMO_NOT_CONFIGURED_MESSAGE,
@@ -117,7 +118,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
 };
 
-const READ_SCOPES = ["wallets:read", "transactions:read", "payment_links:read", "bitcoin:read"];
 const KNOWN_EVENTS = KNOWN_DEVELOPER_EVENTS;
 
 function json(status: number, body: unknown) {
@@ -192,7 +192,13 @@ function envOf(key: ApiKeyRow): Environment {
   return modeToEnvironment(modeOf(key), key.key_prefix);
 }
 function scopesOf(key: ApiKeyRow): string[] {
-  return Array.isArray(key.scopes) && key.scopes.length > 0 ? key.scopes : READ_SCOPES;
+  // An empty/missing scope list grants NOTHING. It used to mean the
+  // legacy read set (wallets/transactions/payment_links/bitcoin),
+  // which turned a malformed mint (scopes: [123] -> []) into read
+  // access to real balances. Minting now rejects malformed scopes
+  // whole (sanitizeScopes), and any pre-existing empty-scope key
+  // must be re-issued with explicit scopes.
+  return Array.isArray(key.scopes) ? key.scopes : [];
 }
 function requireScope(key: ApiKeyRow, scope: string): Response | null {
   const held = scopesOf(key);
@@ -204,6 +210,12 @@ function requireScope(key: ApiKeyRow, scope: string): Response | null {
     return err(403, "insufficient_scope", `This key does not have the ${scope} scope.`);
   }
   return null;
+}
+/** Sandbox keys never read production money data. Read surfaces that
+ *  have no sandbox object store (wallets, transactions, bitcoin)
+ *  answer with the simulated empty shape instead of real rows. */
+function isSandbox(key: ApiKeyRow): boolean {
+  return modeOf(key) === "test";
 }
 function requireLive(key: ApiKeyRow): Response | null {
   if (modeOf(key) === "test") {
@@ -363,6 +375,7 @@ async function dispatchMomoCollectionSettled(db: any, userId: string, row: any):
       claimed = false; // Already announced — a replay stays silent.
     } else {
       console.error("momo dispatch claim failed:", claimError.message ?? claimError);
+      claimed = false; // Fail closed — never risk a duplicate event.
     }
   }
   if (!claimed) return;
@@ -485,8 +498,7 @@ serve(async (req) => {
     // authoritative record, feature states and settlement type. No
     // balances, no destinations, no personal data.
     if (resource === "connector" && sub === "config" && method === "GET") {
-      const hasExplicitScopes = Array.isArray(key.scopes) && key.scopes.length > 0;
-      if (hasExplicitScopes && !scopesOf(key).includes("config:read")) {
+      if (!scopesOf(key).includes("config:read")) {
         return err(403, "insufficient_scope", "This key does not have the config:read scope.");
       }
       const facts = await businessFacts(db, userId, envOf(key));
@@ -541,6 +553,10 @@ serve(async (req) => {
     // ── Wallets ──
     if (resource === "wallets" && method === "GET") {
       const denied = requireScope(key, "wallets:read"); if (denied) return denied;
+      if (isSandbox(key)) {
+        return json(200, { data: [], mode: modeOf(key), environment: envOf(key), simulated: true,
+          note: "Sandbox keys never read production wallets. Sandbox money moves only through invoice/payment-link simulation." });
+      }
       const { data, error } = await db.from("wallets").select("id, currency, balance, status, created_at, updated_at").eq("user_id", userId);
       if (error) throw error;
       return json(200, { data, mode: modeOf(key), environment: envOf(key) });
@@ -549,6 +565,10 @@ serve(async (req) => {
     // ── Transactions ──
     if (resource === "transactions" && method === "GET") {
       const denied = requireScope(key, "transactions:read"); if (denied) return denied;
+      if (isSandbox(key)) {
+        return json(200, { data: [], mode: modeOf(key), environment: envOf(key), simulated: true,
+          note: "Sandbox keys never read production transactions." });
+      }
       const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 25, 1), 100);
       let q = db.from("transactions")
         .select("uuid_id, amount, currency, direction, status, description, recipient_name, fee_amount, created_at")
@@ -565,14 +585,30 @@ serve(async (req) => {
       const ro = requireLive(key); if (ro) return ro;
       const frozen = await frozenGuard(db, userId); if (frozen) return frozen;
       const { to_user_id, amount, currency, description, recipient_name } = body;
-      const amt = Number(amount);
       if (!to_user_id || typeof to_user_id !== "string") return err(400, "invalid_request", "to_user_id is required.");
-      if (!amt || amt <= 0) return err(400, "invalid_request", "amount must be greater than zero.");
+      // Whole-ngwee validation, same as every other fiat entry point:
+      // a 3-decimal amount must be refused, never rounded into a
+      // balance-corrupting transfer.
+      const amtCheck = validateFiatAmount(amount);
+      if (!amtCheck.ok) return err(400, "invalid_request", amtCheck.error);
+      const amt = amtCheck.amount;
+      const transferCurrency = typeof currency === "string" ? currency.toUpperCase() : "ZMW";
+      if (transferCurrency !== "ZMW" && transferCurrency !== "USD") {
+        return err(400, "invalid_request", "currency must be 'ZMW' or 'USD'.");
+      }
       if (to_user_id === userId) return err(400, "invalid_request", "Cannot transfer to yourself.");
-      const idempotencyKey = req.headers.get("idempotency-key") || body.idempotency_key || crypto.randomUUID();
+      // Idempotency-Key is REQUIRED: the server used to invent a
+      // random one, so a client retry after a timeout double-paid.
+      const idem = readIdempotencyKey(req, body);
+      if (idem instanceof Response) return idem;
+      if (!idem) {
+        return err(400, "idempotency_key_required",
+          "Send an Idempotency-Key header (8-128 characters), unique per logical transfer. Retries with the same key replay the original transfer instead of paying twice.");
+      }
+      const idempotencyKey = idem;
       const { data, error } = await db.rpc("execute_transfer_with_fee", {
         p_from_user_id: userId, p_to_user_id: to_user_id, p_amount: amt,
-        p_currency: typeof currency === "string" ? currency : "ZMW",
+        p_currency: transferCurrency,
         p_reference_id: null, p_idempotency_key: `api:${idempotencyKey}`,
         p_description: description ?? null, p_recipient_name: recipient_name ?? null,
         p_payment_method: "wallet",
@@ -595,15 +631,20 @@ serve(async (req) => {
           if ((claimError as { code?: string }).code === "23505") {
             claimed = false;
           } else {
+            // Fail closed: dispatching on a failed claim risks a
+            // duplicate transaction.completed precisely when the DB
+            // is unhealthy. Money already moved; a missed event
+            // beats a duplicate for accounting consumers.
             console.error("transfer dispatch claim failed:", claimError.message ?? claimError);
+            claimed = false;
           }
         }
       }
       if (claimed) {
         await dispatchEvent(db, userId, "transaction.completed", {
           transaction_id: txId, amount: amt,
-          currency: typeof currency === "string" ? currency : "ZMW", to_user_id,
-        }).catch(() => []);
+          currency: transferCurrency, to_user_id,
+        }, "live").catch(() => []);
       }
       return json(201, { data: row, mode: "live" });
     }
@@ -848,6 +889,10 @@ serve(async (req) => {
     // ── Bitcoin (custodial, read-only via API) ──
     if (resource === "bitcoin" && sub === "balance" && method === "GET") {
       const denied = requireScope(key, "bitcoin:read"); if (denied) return denied;
+      if (isSandbox(key)) {
+        return json(200, { data: [], mode: modeOf(key), environment: envOf(key), simulated: true,
+          note: "Sandbox keys never read production Bitcoin balances." });
+      }
       const { data, error } = await db.from("crypto_wallets")
         .select("asset, balance_sats, available_sats, updated_at").eq("user_id", userId);
       if (error) throw error;
@@ -855,6 +900,10 @@ serve(async (req) => {
     }
     if (resource === "bitcoin" && sub === "deposit-address" && method === "GET") {
       const denied = requireScope(key, "bitcoin:read"); if (denied) return denied;
+      if (isSandbox(key)) {
+        return err(403, "test_mode_read_only",
+          "Sandbox keys never see the production Bitcoin deposit address — sending real Bitcoin to a sandbox flow would strand it. Use a production key for the real address.");
+      }
       const { data, error } = await db.from("btc_deposit_addresses")
         .select("address, derivation_path, is_active, created_at")
         .eq("user_id", userId).eq("is_active", true)
@@ -913,6 +962,21 @@ serve(async (req) => {
         sats = Math.floor(((zmw - feeZmw) / midZmwPerBtc) * 1e8);
       } else {
         sats = amountSats; zmw = (sats / 1e8) * midZmwPerBtc; feeZmw = (zmw * feeBps) / 10000; zmw = zmw - feeZmw;
+      }
+      if (isSandbox(key)) {
+        // Simulated quote: same live price maths, NO btc_quotes row —
+        // a sandbox quote must never be executable in the app.
+        return json(201, {
+          data: {
+            id: `sandbox_quote_${crypto.randomUUID()}`,
+            side, amount_zmw: zmw, amount_sats: sats, fee_bps: feeBps,
+            fee_zmw: feeZmw, mid_rate_zmw: midZmwPerBtc,
+            expires_at: new Date(Date.now() + 60_000).toISOString(),
+            created_at: new Date().toISOString(),
+          },
+          mode: modeOf(key), environment: envOf(key), simulated: true,
+          note: "Sandbox quote only — nothing was stored and it cannot be executed. Production quotes execute in the app (btc-trade), not via the API.",
+        });
       }
       const { data, error } = await db.from("btc_quotes").insert({
         user_id: userId, side, mid_rate_zmw: midZmwPerBtc, fee_bps: feeBps,
@@ -1210,9 +1274,12 @@ serve(async (req) => {
       const denied = requireScope(key, "webhooks:write"); if (denied) return denied;
       const { url: hookUrl, events } = body;
       if (!hookUrl || typeof hookUrl !== "string") return err(400, "invalid_request", "url is required.");
-      let parsed: URL;
-      try { parsed = new URL(hookUrl); } catch { return err(400, "invalid_request", "url is not a valid URL."); }
-      if (parsed.protocol !== "https:") return err(400, "invalid_request", "Webhook URLs must use HTTPS.");
+      try { assertSafeWebhookUrl(hookUrl); } catch (e) {
+        return err(400, "invalid_request",
+          e instanceof Error && e.message.includes("HTTPS")
+            ? "Webhook URLs must use HTTPS."
+            : "Webhook URL host is not allowed (private, loopback and link-local addresses are refused).");
+      }
       // Workstream E (security audit 2026-11-15): webhook registrations
       // were uncapped, and one test delivery fans out to EVERY active
       // endpoint (see dispatchEvent) — register N webhooks at a victim
@@ -1224,9 +1291,26 @@ serve(async (req) => {
       if ((activeHooks ?? 0) >= 20) {
         return err(400, "webhook_limit_reached", "You already have 20 active webhook endpoints in this environment. Deactivate one before adding another.");
       }
-      const evts = Array.isArray(events) && events.length > 0
-        ? events.filter((e: unknown) => typeof e === "string" && KNOWN_EVENTS.includes(e as string))
-        : KNOWN_EVENTS;
+      // Unknown event names are REJECTED whole, never filtered: the
+      // old filter turned a typo-only subscription into [] — which
+      // the dispatcher read as "all events". Omitted events means
+      // all known events, stored explicitly.
+      let evts: string[];
+      if (events === undefined) {
+        evts = [...KNOWN_EVENTS];
+      } else if (!Array.isArray(events) || events.length === 0) {
+        return err(400, "invalid_request",
+          `events must be a non-empty array of event names. Known events: ${KNOWN_EVENTS.join(", ")}.`);
+      } else {
+        const unknown = events.filter(
+          (e: unknown) => typeof e !== "string" || !KNOWN_EVENTS.includes(e as string),
+        );
+        if (unknown.length > 0) {
+          return err(400, "unknown_event",
+            `Unknown event name(s): ${unknown.map(String).join(", ")}. Known events: ${KNOWN_EVENTS.join(", ")}.`);
+        }
+        evts = [...new Set(events as string[])];
+      }
       const secret = "whsec_" + Array.from(crypto.getRandomValues(new Uint8Array(24)))
         .map((b) => b.toString(16).padStart(2, "0")).join("");
       const { data, error } = await db.from("developer_webhooks").insert({
@@ -1278,10 +1362,34 @@ serve(async (req) => {
     }
     if (resource === "webhook-deliveries" && method === "GET") {
       const denied = requireScope(key, "webhooks:read"); if (denied) return denied;
-      const { data, error } = await db.from("developer_webhook_deliveries")
-        .select("id, webhook_id, event_id, event_type, webhook_url, status, attempts, response_status, error_message, created_at")
+      // Environment-segregated: a sandbox key sees only sandbox
+      // deliveries, a production key only live ones. Filter on the
+      // delivery's stamped environment, falling back to the owning
+      // endpoint's environment for pre-20261290 rows.
+      const { data: ownHooks } = await db.from("developer_webhooks")
+        .select("id").eq("user_id", userId).eq("environment", modeOf(key));
+      const ownHookIds = (ownHooks ?? []).map((h: any) => h.id);
+      let q = db.from("developer_webhook_deliveries")
+        .select("id, webhook_id, event_id, event_type, webhook_url, status, attempts, response_status, error_message, environment, created_at")
         .eq("user_id", userId).order("created_at", { ascending: false }).limit(100);
-      if (error) throw error;
+      q = ownHookIds.length > 0
+        ? q.or(`environment.eq.${modeOf(key)},and(environment.is.null,webhook_id.in.(${ownHookIds.join(",")}))`)
+        : q.eq("environment", modeOf(key));
+      const { data, error } = await q;
+      if (error) {
+        // Pre-migration fallback: no environment column yet — the
+        // endpoint-id filter alone still segregates.
+        if (ownHookIds.length === 0) {
+          return json(200, { data: [], mode: modeOf(key), environment: envOf(key) });
+        }
+        const { data: legacyData, error: legacyError } = await db
+          .from("developer_webhook_deliveries")
+          .select("id, webhook_id, event_id, event_type, webhook_url, status, attempts, response_status, error_message, created_at")
+          .eq("user_id", userId).in("webhook_id", ownHookIds)
+          .order("created_at", { ascending: false }).limit(100);
+        if (legacyError) throw legacyError;
+        return json(200, { data: legacyData, mode: modeOf(key), environment: envOf(key) });
+      }
       return json(200, { data, mode: modeOf(key), environment: envOf(key) });
     }
 
