@@ -21,6 +21,7 @@ import { requireAuth } from "../_shared/auth.ts";
 import {
   deriveEvmDepositAddress,
   deriveTronDepositAddress,
+  validateAccountXpub,
 } from "../_shared/usdt-core.ts";
 import {
   adminClient,
@@ -40,7 +41,12 @@ async function familyAddresses(
   const xpub = (Deno.env.get(
     family === "evm" ? "USDT_EVM_XPUB" : "USDT_TRON_XPUB",
   ) ?? "").trim();
-  if (!xpub) {
+  let fingerprintId: string;
+  try {
+    // Absent, garbage, xprv, or wrong-depth xpub all read the same
+    // honest way to the user: not configured, no address generated.
+    fingerprintId = validateAccountXpub(xpub).fingerprintId;
+  } catch {
     return {
       status: "not_configured",
       message:
@@ -75,6 +81,7 @@ async function familyAddresses(
     p_family: family,
     p_address: address,
     p_derivation_index: derivationIndex,
+    p_xpub_fingerprint: fingerprintId,
   });
   if (error) {
     const { data: retry } = await admin

@@ -51,6 +51,11 @@ export interface UsdtChain {
   explorerTxBase: string;
   /** Public JSON-RPC endpoints tried in order (EVM only). */
   rpcUrls: string[];
+  /** Native gas asset + its decimals (gas-float accounting). */
+  gasAsset: string;
+  gasDecimals: number;
+  /** Approx seconds per block, for confirmation-time estimates only. */
+  blockTimeSec: number;
 }
 
 export const USDT_CHAINS: UsdtChain[] = [
@@ -65,6 +70,9 @@ export const USDT_CHAINS: UsdtChain[] = [
     requiredConfirmations: 19,
     explorerTxBase: "https://tronscan.org/#/transaction/",
     rpcUrls: [],
+    gasAsset: "TRX",
+    gasDecimals: 6,
+    blockTimeSec: 3,
   },
   {
     id: "ethereum",
@@ -77,6 +85,9 @@ export const USDT_CHAINS: UsdtChain[] = [
     requiredConfirmations: 12,
     explorerTxBase: "https://etherscan.io/tx/",
     rpcUrls: ["https://ethereum-rpc.publicnode.com", "https://eth.llamarpc.com"],
+    gasAsset: "ETH",
+    gasDecimals: 18,
+    blockTimeSec: 12,
   },
   {
     id: "base",
@@ -86,9 +97,12 @@ export const USDT_CHAINS: UsdtChain[] = [
     contract: "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2",
     decimals: 6,
     deployment: "Bridged Tether USD",
-    requiredConfirmations: 20,
+    requiredConfirmations: 150,
     explorerTxBase: "https://basescan.org/tx/",
     rpcUrls: ["https://mainnet.base.org", "https://base-rpc.publicnode.com"],
+    gasAsset: "ETH",
+    gasDecimals: 18,
+    blockTimeSec: 2,
   },
   {
     id: "polygon",
@@ -98,9 +112,12 @@ export const USDT_CHAINS: UsdtChain[] = [
     contract: "0xc2132D05D31c914a87C6611C10748AEb04B58e8F",
     decimals: 6,
     deployment: "USDT0 (omnichain)",
-    requiredConfirmations: 64,
+    requiredConfirmations: 128,
     explorerTxBase: "https://polygonscan.com/tx/",
     rpcUrls: ["https://polygon-rpc.com", "https://polygon-bor-rpc.publicnode.com"],
+    gasAsset: "POL",
+    gasDecimals: 18,
+    blockTimeSec: 2,
   },
   {
     id: "arbitrum",
@@ -110,9 +127,12 @@ export const USDT_CHAINS: UsdtChain[] = [
     contract: "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
     decimals: 6,
     deployment: "USDT0 (omnichain)",
-    requiredConfirmations: 20,
+    requiredConfirmations: 400,
     explorerTxBase: "https://arbiscan.io/tx/",
     rpcUrls: ["https://arb1.arbitrum.io/rpc", "https://arbitrum-one-rpc.publicnode.com"],
+    gasAsset: "ETH",
+    gasDecimals: 18,
+    blockTimeSec: 1,
   },
   {
     id: "bsc",
@@ -125,6 +145,9 @@ export const USDT_CHAINS: UsdtChain[] = [
     requiredConfirmations: 15,
     explorerTxBase: "https://bscscan.com/tx/",
     rpcUrls: ["https://bsc-dataseed.binance.org", "https://bsc-rpc.publicnode.com"],
+    gasAsset: "BNB",
+    gasDecimals: 18,
+    blockTimeSec: 3,
   },
 ];
 
@@ -806,3 +829,288 @@ export const journalWithdrawRefund = (userId: string, micro: bigint): LedgerLine
   { account: "user_reserved", userId, amountMicro: -micro },
   { account: "user_available", userId, amountMicro: micro },
 ];
+
+// ---------------------------------------------------------------------------
+// Account-XPUB validation (2026-12-20 custody/watcher hardening).
+// parseXpub() accepts any depth (tests use the BIP32 master vector);
+// a CONFIGURED deposit xpub must be the account node m/44'/coin'/acct'
+// (depth 3, hardened account index). A master/address-level xpub pasted
+// by mistake would silently derive addresses the CEO wallet does not
+// show at 0/<index> — refuse it before any address is shown.
+// ---------------------------------------------------------------------------
+
+export interface AccountXpubInfo {
+  depth: number;
+  /** Hardened account index (child number minus 2^31). */
+  accountIndex: number;
+  /** Internal id: sha256(pubkey||chainCode)[0..8] hex. NOT the BIP32
+   *  parent fingerprint; stored on address rows so a sweep signer knows
+   *  which seed/xpub generation an address came from after rotation. */
+  fingerprintId: string;
+}
+
+export function xpubFingerprintId(node: XpubNode): string {
+  const data = new Uint8Array(node.publicKey.length + node.chainCode.length);
+  data.set(node.publicKey);
+  data.set(node.chainCode, node.publicKey.length);
+  return toHex(sha256(data).slice(0, 8));
+}
+
+export function validateAccountXpub(raw: string): AccountXpubInfo {
+  const node = parseXpub(raw); // refuses xprv / garbage / off-curve
+  const payload = base58CheckDecode((raw ?? "").replace(/["'\s]/g, ""));
+  if (!payload) throw new Error("Invalid xpub.");
+  const childNumber =
+    ((payload[9] << 24) | (payload[10] << 16) | (payload[11] << 8) | payload[12]) >>> 0;
+  if (node.depth !== 3) {
+    throw new Error(
+      `Deposit xpub must be account-level m/44'/coin'/account' (depth 3); got depth ${node.depth}. Export the account xpub, never the master or an address key.`,
+    );
+  }
+  if (childNumber < 0x80000000) {
+    throw new Error("Deposit xpub account index must be hardened (m/44'/coin'/account').");
+  }
+  if (node.chainCode.every((b) => b === 0)) {
+    throw new Error("Invalid xpub: zero chain code.");
+  }
+  return {
+    depth: node.depth,
+    accountIndex: childNumber - 0x80000000,
+    fingerprintId: xpubFingerprintId(node),
+  };
+}
+
+/** True only for a usable account xpub; never throws, never leaks why. */
+export function isUsableAccountXpub(raw: string | null | undefined): boolean {
+  if (!raw || !raw.trim()) return false;
+  try {
+    validateAccountXpub(raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Stablecoin registry beyond custodial USDT. STATUS IS THE CONTRACT:
+//   live_watch  — watcher credits it today (USDT on the 6 chains above)
+//   planned     — same EVM deposit address can receive it; needs the
+//                 asset column + watcher contract loop + separate pool
+//                 accounting before any UI may offer it (USDC EVM)
+//   blocked     — no watch-only derivation exists (Solana, see below)
+//   unsupported — issuer discontinued it (USDC on Tron, Circle 2024-02)
+// Nothing here enables anything; flags stay off until CEO inputs land.
+// ---------------------------------------------------------------------------
+
+export type StablecoinAsset = "USDT" | "USDC";
+export type StablecoinStatus = "live_watch" | "planned" | "blocked" | "unsupported";
+
+export interface StablecoinDeployment {
+  asset: StablecoinAsset;
+  chain: string; // UsdtChainId, or "solana"
+  contract: string | null;
+  decimals: number;
+  deployment: string;
+  status: StablecoinStatus;
+  note: string;
+}
+
+export const STABLECOIN_DEPLOYMENTS: StablecoinDeployment[] = [
+  ...USDT_CHAINS.map((c): StablecoinDeployment => ({
+    asset: "USDT",
+    chain: c.id,
+    contract: c.contract,
+    decimals: c.decimals,
+    deployment: c.deployment,
+    status: "live_watch",
+    note: "Credited by usdt-watcher once deposits are enabled.",
+  })),
+  // USDC EVM contracts already in repo src/lib/web3/wagmiConfig.ts
+  // (non-custodial surface); decimals 6 except Binance-Peg BSC 18.
+  { asset: "USDC", chain: "ethereum", contract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6, deployment: "Circle native USDC", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
+  { asset: "USDC", chain: "base", contract: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6, deployment: "Circle native USDC", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
+  { asset: "USDC", chain: "polygon", contract: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", decimals: 6, deployment: "Circle native USDC (PoS)", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
+  { asset: "USDC", chain: "arbitrum", contract: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", decimals: 6, deployment: "Circle native USDC", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
+  { asset: "USDC", chain: "bsc", contract: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", decimals: 18, deployment: "Binance-Peg USDC (Binance-issued, not Circle)", status: "planned", note: "18 decimals; label honestly, never as Circle USDC." },
+  { asset: "USDC", chain: "tron", contract: null, decimals: 6, deployment: "Discontinued by Circle 2024-02-21", status: "unsupported", note: "No issuer-supported USDC on Tron; never offer it." },
+  // Solana: ed25519 SLIP-0010 derivation is hardened-only, so there is
+  // NO watch-only xpub -> per-user address derivation. Options are a
+  // signing service/MPC generating keys, or one treasury address +
+  // reference/memo attribution. Neither is built; do not fake it.
+  { asset: "USDT", chain: "solana", contract: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", decimals: 6, deployment: "Tether SPL mint", status: "blocked", note: "No watch-only derivation (ed25519 hardened-only); needs MPC/signer or treasury+memo design." },
+  { asset: "USDC", chain: "solana", contract: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6, deployment: "Circle SPL mint", status: "blocked", note: "No watch-only derivation (ed25519 hardened-only); needs MPC/signer or treasury+memo design." },
+];
+
+// ---------------------------------------------------------------------------
+// Confirmation / reorg policy (pure).
+// Base/Arbitrum/Polygon thresholds are time proxies, not L1 finality:
+// a sequencer/checkpoint reorg deeper than the threshold is handled by
+// the credited-reorg alert path, never by silent auto-debit.
+// ---------------------------------------------------------------------------
+
+/** Large deposits wait longer: >=10k USDT double, >=100k quadruple. */
+export function effectiveRequiredConfirmations(
+  chain: UsdtChain,
+  amountMicro: bigint,
+): number {
+  const base = chain.requiredConfirmations;
+  if (amountMicro >= 100_000_000_000n) return base * 4;
+  if (amountMicro >= 10_000_000_000n) return base * 2;
+  return base;
+}
+
+export type DepositObservationAction =
+  | "credit"
+  | "wait"
+  | "mark_reorged"
+  | "alert_credited_reorg"
+  | "ignore_terminal";
+
+export function classifyDepositObservation(input: {
+  status: string;
+  /** Tx/log still present in the canonical chain. */
+  canonical: boolean;
+  confirmations: number;
+  requiredConfirmations: number;
+}): DepositObservationAction {
+  if (input.status === "credited") {
+    return input.canonical ? "ignore_terminal" : "alert_credited_reorg";
+  }
+  if (input.status === "below_minimum" || input.status === "ignored" ||
+      input.status === "reorged") {
+    // A reorged deposit that reappears canonically is re-recorded by the
+    // watcher as a fresh observation only via explicit re-check; the
+    // classifier never resurrects terminal rows on its own.
+    return input.canonical && input.status === "reorged" ? "wait" : "ignore_terminal";
+  }
+  if (!input.canonical) return "mark_reorged";
+  return input.confirmations >= input.requiredConfirmations ? "credit" : "wait";
+}
+
+/** Canonical tx-hash form for the (chain, asset, tx, log) unique key. */
+export function normalizeTxHash(family: "evm" | "tron", txHash: string): string {
+  const h = (txHash ?? "").trim().toLowerCase();
+  return family === "evm" && !h.startsWith("0x") ? `0x${h}` : h.replace(/^0x/, family === "tron" ? "" : "0x");
+}
+
+/**
+ * TronGrid TRC-20 rows carry no log index and one tx can contain
+ * several transfers to the same address. Assign a deterministic index
+ * per tx (sorted by from/amount; identical duplicates are
+ * interchangeable) so rescans are idempotent and multi-transfer txs
+ * are not collapsed into one credit.
+ */
+export function assignTronLogIndexes<T extends {
+  txHash: string; from: string; baseUnits: bigint;
+}>(transfers: T[]): Array<T & { logIndex: number }> {
+  const byTx = new Map<string, T[]>();
+  for (const t of transfers) {
+    const key = normalizeTxHash("tron", t.txHash);
+    byTx.set(key, [...(byTx.get(key) ?? []), t]);
+  }
+  const out: Array<T & { logIndex: number }> = [];
+  for (const rows of byTx.values()) {
+    [...rows]
+      .sort((a, b) =>
+        a.from.localeCompare(b.from) ||
+        (a.baseUnits < b.baseUnits ? -1 : a.baseUnits > b.baseUnits ? 1 : 0))
+      .forEach((row, i) => out.push({ ...row, logIndex: i }));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Sweep + gas-float planning (pure; signing stays offline/CEO).
+// A sweep moves one deposit address -> hot (or hot -> cold). It costs
+// native gas on that chain (TRX energy/bandwidth on Tron). Never sweep
+// when gas would eat a material share of the amount; batch dust until
+// it clears the threshold instead of stranding it silently.
+// ---------------------------------------------------------------------------
+
+export interface SweepCandidate {
+  address: string;
+  balanceMicro: bigint;
+}
+
+export interface SweepPlan {
+  sweep: SweepCandidate[];
+  defer: Array<SweepCandidate & { reason: string }>;
+  totalSweepMicro: bigint;
+}
+
+export function planSweeps(input: {
+  candidates: SweepCandidate[];
+  /** Minimum balance worth sweeping, micro stablecoin. */
+  minSweepMicro: bigint;
+  /** Estimated gas cost of one sweep, in micro stablecoin equivalent. */
+  gasCostMicroEquiv: bigint;
+  /** Gas may be at most 1/N of the swept amount (default 20 = 5%). */
+  maxGasShareDenominator?: number;
+  maxSweepsPerBatch?: number;
+}): SweepPlan {
+  const denom = BigInt(input.maxGasShareDenominator ?? 20);
+  const gasFloor = input.gasCostMicroEquiv * denom;
+  const threshold = input.minSweepMicro > gasFloor ? input.minSweepMicro : gasFloor;
+  const sorted = [...input.candidates]
+    .filter((c) => c.balanceMicro > 0n)
+    .sort((a, b) => (a.balanceMicro > b.balanceMicro ? -1 : 1));
+  const sweep: SweepCandidate[] = [];
+  const defer: SweepPlan["defer"] = [];
+  for (const c of sorted) {
+    if (c.balanceMicro < threshold) {
+      defer.push({ ...c, reason: `below sweep threshold ${threshold} micro (min/gas-share)` });
+    } else if (input.maxSweepsPerBatch && sweep.length >= input.maxSweepsPerBatch) {
+      defer.push({ ...c, reason: "batch cap; next sweep run" });
+    } else {
+      sweep.push(c);
+    }
+  }
+  return {
+    sweep,
+    defer,
+    totalSweepMicro: sweep.reduce((a, c) => a + c.balanceMicro, 0n),
+  };
+}
+
+export interface GasFloatStatus {
+  /** Native base units available after reservations. */
+  availableNative: bigint;
+  sweepsAffordable: number;
+  lowWater: boolean;
+  /** Native base units to top up to reach low-water + planned sweeps. */
+  topUpNative: bigint;
+}
+
+export function gasFloatStatus(input: {
+  observedNative: bigint;
+  reservedNative: bigint;
+  lowWaterNative: bigint;
+  perSweepGasNative: bigint;
+  plannedSweeps: number;
+}): GasFloatStatus {
+  const available = input.observedNative > input.reservedNative
+    ? input.observedNative - input.reservedNative
+    : 0n;
+  const per = input.perSweepGasNative;
+  const sweepsAffordable = per > 0n ? Number(available / per) : 0;
+  const needed = input.lowWaterNative + per * BigInt(Math.max(input.plannedSweeps, 0));
+  return {
+    availableNative: available,
+    sweepsAffordable,
+    lowWater: available < input.lowWaterNative,
+    topUpNative: needed > available ? needed - available : 0n,
+  };
+}
+
+/** Hot-wallet target check: excess above target belongs in cold. */
+export function hotColdSplit(input: {
+  hotMicro: bigint;
+  hotTargetMicro: bigint;
+  pendingWithdrawMicro: bigint;
+}): { moveToColdMicro: bigint; refillFromColdMicro: bigint } {
+  const needed = input.hotTargetMicro + input.pendingWithdrawMicro;
+  return {
+    moveToColdMicro: input.hotMicro > needed ? input.hotMicro - needed : 0n,
+    refillFromColdMicro: needed > input.hotMicro ? needed - input.hotMicro : 0n,
+  };
+}

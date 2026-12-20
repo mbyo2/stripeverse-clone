@@ -15,6 +15,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 import { fetchMedianBtcUsd } from "./price-index.ts";
 import {
   baseUnitsToMicro,
+  isUsableAccountXpub,
   TRONGRID_ORIGIN,
   USDT_CHAINS,
   type UsdtChain,
@@ -90,10 +91,13 @@ export function chainMeta() {
   }));
 }
 
+// Configured means USABLE: a garbage/xprv/wrong-depth secret must read
+// as not_configured everywhere (admin enable gate included), never as
+// ready-then-500 on the deposit page.
 export const evmXpubConfigured = () =>
-  (Deno.env.get("USDT_EVM_XPUB") ?? "").trim().length > 0;
+  isUsableAccountXpub(Deno.env.get("USDT_EVM_XPUB"));
 export const tronXpubConfigured = () =>
-  (Deno.env.get("USDT_TRON_XPUB") ?? "").trim().length > 0;
+  isUsableAccountXpub(Deno.env.get("USDT_TRON_XPUB"));
 
 /**
  * KYC gate for money-out / convert (just-in-time KYC, settled rule):
@@ -277,48 +281,95 @@ export interface EvmTransferLog {
   to: string;
   baseUnits: bigint;
   blockNumber: number;
+  blockHash: string | null;
 }
+
+const EVM_TOPIC_ADDRESS_CHUNK = 50;
 
 export async function evmTransferLogs(
   chain: UsdtChain,
   toAddresses: string[],
   fromBlock: number,
   toBlock: number,
+  contract: string = chain.contract,
 ): Promise<EvmTransferLog[]> {
   if (toAddresses.length === 0 || fromBlock > toBlock) return [];
   const { ERC20_TRANSFER_TOPIC, addressTopic } = await import("./usdt-core.ts");
-  const result = await evmRpc(chain, "eth_getLogs", [{
-    address: chain.contract,
-    topics: [ERC20_TRANSFER_TOPIC, null, toAddresses.map(addressTopic)],
-    fromBlock: "0x" + fromBlock.toString(16),
-    toBlock: "0x" + toBlock.toString(16),
-  }]) as Array<Record<string, unknown>>;
-  return (result ?? []).map((log) => {
-    const topics = log.topics as string[];
-    return {
-      txHash: log.transactionHash as string,
-      logIndex: Number(BigInt(log.logIndex as string)),
-      from: "0x" + topics[1].slice(26),
-      to: "0x" + topics[2].slice(26),
-      baseUnits: BigInt(log.data as string),
-      blockNumber: Number(BigInt(log.blockNumber as string)),
-    };
-  });
+  const out: EvmTransferLog[] = [];
+  // Chunk the OR-topic list: public RPCs reject very wide topic sets,
+  // and one rejected call must not stall the whole chain scan.
+  for (let i = 0; i < toAddresses.length; i += EVM_TOPIC_ADDRESS_CHUNK) {
+    const chunk = toAddresses.slice(i, i + EVM_TOPIC_ADDRESS_CHUNK);
+    const result = await evmRpc(chain, "eth_getLogs", [{
+      address: contract,
+      topics: [ERC20_TRANSFER_TOPIC, null, chunk.map(addressTopic)],
+      fromBlock: "0x" + fromBlock.toString(16),
+      toBlock: "0x" + toBlock.toString(16),
+    }]) as Array<Record<string, unknown>>;
+    for (const log of result ?? []) {
+      // A reorged-out log is returned with removed=true by some nodes;
+      // crediting it would credit a transfer that no longer exists.
+      if (log.removed === true) continue;
+      const topics = log.topics as string[];
+      if (!topics?.[1] || !topics?.[2]) continue;
+      out.push({
+        txHash: log.transactionHash as string,
+        logIndex: Number(BigInt(log.logIndex as string)),
+        from: "0x" + topics[1].slice(26),
+        to: "0x" + topics[2].slice(26),
+        baseUnits: BigInt(log.data as string),
+        blockNumber: Number(BigInt(log.blockNumber as string)),
+        blockHash: (log.blockHash as string | undefined) ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+/** Canonical block hash at a height, or null when unreachable. */
+export async function evmBlockHash(
+  chain: UsdtChain,
+  blockNumber: number,
+): Promise<string | null> {
+  try {
+    const block = await evmRpc(chain, "eth_getBlockByNumber", [
+      "0x" + blockNumber.toString(16),
+      false,
+    ]) as { hash?: string } | null;
+    return block?.hash?.toLowerCase() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Native gas balance (wei), or null when unreachable. Never zero-faked. */
+export async function evmNativeBalanceWei(
+  chain: UsdtChain,
+  address: string,
+): Promise<bigint | null> {
+  try {
+    const result = await evmRpc(chain, "eth_getBalance", [address, "latest"]) as string;
+    return BigInt(result);
+  } catch {
+    return null;
+  }
 }
 
 /** ERC-20 balanceOf in micro-USDT, or null when the chain is unreachable. */
 export async function evmUsdtBalanceMicro(
   chain: UsdtChain,
   address: string,
+  contract: string = chain.contract,
+  decimals: number = chain.decimals,
 ): Promise<bigint | null> {
   try {
     const data = "0x70a08231" + "0".repeat(24) +
       address.trim().toLowerCase().replace(/^0x/, "");
     const result = await evmRpc(chain, "eth_call", [
-      { to: chain.contract, data },
+      { to: contract, data },
       "latest",
     ]) as string;
-    return baseUnitsToMicro(BigInt(result), chain.decimals);
+    return baseUnitsToMicro(BigInt(result), decimals);
   } catch {
     return null;
   }
@@ -346,25 +397,60 @@ export async function tronIncomingUsdt(
   address: string,
   contract: string,
 ): Promise<TronTransfer[] | null> {
+  // Paginate with TronGrid's fingerprint cursor (cap 10 pages = 500
+  // transfers/address/run). The old single limit=50 page silently
+  // dropped every older deposit once an address passed 50 transfers.
+  // Any page failure returns null (unreachable) rather than a partial
+  // list that could be mistaken for complete.
+  const out: TronTransfer[] = [];
+  let fingerprint: string | null = null;
+  for (let page = 0; page < 10; page++) {
+    try {
+      const url = `${TRONGRID_ORIGIN}/v1/accounts/${encodeURIComponent(address)}` +
+        `/transactions/trc20?only_to=true&limit=50&contract_address=${contract}` +
+        (fingerprint ? `&fingerprint=${encodeURIComponent(fingerprint)}` : "");
+      const res = await fetch(url, {
+        headers: tronHeaders(),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return null;
+      const body = await res.json();
+      const rows = Array.isArray(body?.data) ? body.data : [];
+      for (const r of rows) {
+        if (r?.to !== address) continue;
+        out.push({
+          txHash: r.transaction_id as string,
+          from: r.from as string,
+          to: r.to as string,
+          baseUnits: BigInt(r.value as string),
+          blockTimestamp: Number(r.block_timestamp ?? 0),
+        });
+      }
+      fingerprint = typeof body?.meta?.fingerprint === "string"
+        ? body.meta.fingerprint
+        : null;
+      if (!fingerprint || rows.length === 0) break;
+    } catch {
+      return null;
+    }
+  }
+  return out;
+}
+
+/** Native TRX balance in sun (gas float), or null when unreachable. */
+export async function tronNativeBalanceSun(
+  address: string,
+): Promise<bigint | null> {
   try {
-    const url = `${TRONGRID_ORIGIN}/v1/accounts/${encodeURIComponent(address)}` +
-      `/transactions/trc20?only_to=true&limit=50&contract_address=${contract}`;
-    const res = await fetch(url, {
-      headers: tronHeaders(),
-      signal: AbortSignal.timeout(15000),
-    });
+    const res = await fetch(
+      `${TRONGRID_ORIGIN}/v1/accounts/${encodeURIComponent(address)}`,
+      { headers: tronHeaders(), signal: AbortSignal.timeout(15000) },
+    );
     if (!res.ok) return null;
     const body = await res.json();
-    const rows = Array.isArray(body?.data) ? body.data : [];
-    return rows
-      .filter((r: { to?: string }) => r.to === address)
-      .map((r: Record<string, unknown>) => ({
-        txHash: r.transaction_id as string,
-        from: r.from as string,
-        to: r.to as string,
-        baseUnits: BigInt(r.value as string),
-        blockTimestamp: Number(r.block_timestamp ?? 0),
-      }));
+    const account = body?.data?.[0];
+    if (!account) return 0n; // never-activated account holds nothing
+    return typeof account.balance === "number" ? BigInt(account.balance) : 0n;
   } catch {
     return null;
   }
@@ -428,6 +514,78 @@ export async function tronUsdtBalanceMicro(
       if (typeof raw === "string" && /^\d+$/.test(raw)) return BigInt(raw);
     }
     return 0n;
+  } catch {
+    return null;
+  }
+}
+
+/** EVM tx receipt presence: true canonical, false missing/reorged-out,
+ *  null unreachable (never treat unreachable as reorged). */
+export async function evmTxCanonical(
+  chain: UsdtChain,
+  txHash: string,
+): Promise<boolean | null> {
+  try {
+    const receipt = await evmRpc(chain, "eth_getTransactionReceipt", [txHash]);
+    if (receipt === null) return false;
+    const r = receipt as { status?: string };
+    // status 0x0 = reverted; a reverted transfer never moved funds.
+    return r.status !== "0x0";
+  } catch {
+    return null;
+  }
+}
+
+/** Tron tx presence distinguishing missing from unreachable. */
+export async function tronTxState(
+  txHash: string,
+): Promise<{ exists: boolean; blockNumber: number | null } | null> {
+  try {
+    const res = await fetch(`${TRONGRID_ORIGIN}/wallet/gettransactioninfobyid`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...tronHeaders() },
+      body: JSON.stringify({ value: txHash }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) return null;
+    const body = await res.json();
+    if (!body || typeof body !== "object" || !("id" in body)) {
+      return { exists: false, blockNumber: null };
+    }
+    return {
+      exists: true,
+      blockNumber: typeof body.blockNumber === "number" ? body.blockNumber : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** ERC-20 Transfer logs inside one tx receipt (withdrawal verify).
+ *  null = unreachable; [] = canonical tx with no matching transfer. */
+export async function evmTxTransfers(
+  chain: UsdtChain,
+  txHash: string,
+  contract: string = chain.contract,
+): Promise<Array<{ from: string; to: string; baseUnits: bigint }> | null> {
+  try {
+    const receipt = await evmRpc(chain, "eth_getTransactionReceipt", [txHash]) as
+      | { status?: string; logs?: Array<Record<string, unknown>> }
+      | null;
+    if (!receipt || receipt.status === "0x0") return [];
+    const { ERC20_TRANSFER_TOPIC } = await import("./usdt-core.ts");
+    return (receipt.logs ?? [])
+      .filter((log) =>
+        String(log.address).toLowerCase() === contract.toLowerCase() &&
+        (log.topics as string[])?.[0]?.toLowerCase() === ERC20_TRANSFER_TOPIC)
+      .map((log) => {
+        const topics = log.topics as string[];
+        return {
+          from: "0x" + topics[1].slice(26),
+          to: "0x" + topics[2].slice(26),
+          baseUnits: BigInt(log.data as string),
+        };
+      });
   } catch {
     return null;
   }
