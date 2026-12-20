@@ -21,7 +21,6 @@ import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
 import {
   classifyDestination,
   formatMicroUsdt,
-  isValidDestination,
   parseUsdtAmount,
   usdtChain,
 } from "../_shared/usdt-core.ts";
@@ -88,16 +87,11 @@ serve(async (req) => {
       const chain = usdtChain(String(body?.chain ?? ""));
       if (!chain) throw new Error("Unknown network.");
       const toAddress = String(body?.to_address ?? "").trim();
-      if (!isValidDestination(chain, toAddress)) {
+      const verdict = classifyDestination(chain, toAddress);
+      if (!verdict.ok) {
         throw new Error(
-          "That destination address is not valid for this network.",
-  "That is a Tron (TRC-20) address",
-  "That is an EVM (0x…) address",
-  "That looks like a Bitcoin address",
-  "That is the zero address",
-  "That is the USDT contract address itself",
-  "Enter a destination address.",
-  "Maximum withdrawal is",
+          verdict.error ??
+            "That destination address is not valid for this network.",
         );
       }
       const parsed = parseUsdtAmount(String(body?.amount ?? ""));
