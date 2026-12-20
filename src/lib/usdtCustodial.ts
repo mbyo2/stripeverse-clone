@@ -127,47 +127,9 @@ export const cancelUsdtWithdrawal = (withdrawalId: string) =>
     withdrawal_id: withdrawalId,
   });
 
-export type ConvertAsset = "BTC" | "USDT" | "USD" | "ZMW";
-
-export interface ConvertQuote {
-  from_asset: ConvertAsset;
-  to_asset: ConvertAsset;
-  from_display: string;
-  to_display: string;
-  rate: number;
-  rate_as_of: string;
-  spread_bps: number;
-}
-
-export const quoteUsdtConvert = (input: {
-  from: ConvertAsset;
-  to: ConvertAsset;
-  amount: string;
-}) =>
-  invoke<{ quote: ConvertQuote }>("usdt-convert", {
-    action: "quote",
-    from_asset: input.from,
-    to_asset: input.to,
-    amount: input.amount,
-  });
-
-export const executeUsdtConvert = (input: {
-  from: ConvertAsset;
-  to: ConvertAsset;
-  amount: string;
-  expectedRate: number;
-}) =>
-  invoke<{ id: string; status: string; quote: ConvertQuote }>(
-    "usdt-convert",
-    {
-      action: "execute",
-      from_asset: input.from,
-      to_asset: input.to,
-      amount: input.amount,
-      expected_rate: input.expectedRate,
-      idempotency_key: `cv-${crypto.randomUUID()}`,
-    },
-  );
+// Convert lives in @/lib/custodialWallet (stablecoin-convert,
+// persisted quotes). The legacy usdt-convert path is intentionally
+// not exposed to the UI: it stays gated off (fiat-float hole).
 
 export interface UsdtDepositRow {
   id: string;

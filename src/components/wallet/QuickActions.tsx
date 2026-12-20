@@ -6,7 +6,9 @@ import {
   History,
   Smartphone,
   Receipt,
-  Bitcoin
+  Bitcoin,
+  ArrowDownLeft,
+  Wallet
 } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useFeatureVisibility } from "@/hooks/useFeatureVisibility";
@@ -27,6 +29,18 @@ const QuickActions = () => {
       label: "Send",
       description: "Transfer money",
       onClick: () => navigate("/transfer"),
+    },
+    {
+      icon: ArrowDownLeft,
+      label: "Receive",
+      description: "Deposit BTC · USDT",
+      onClick: () => navigate("/wallet/custodial"),
+    },
+    {
+      icon: Wallet,
+      label: "Custodial",
+      description: "BTC · USDT · USDC · USD · ZMW",
+      onClick: () => navigate("/wallet/custodial"),
     },
     {
       icon: CreditCard,

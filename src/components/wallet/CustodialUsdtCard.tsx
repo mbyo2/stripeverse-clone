@@ -28,19 +28,19 @@ import {
 import {
   cancelUsdtWithdrawal,
   checkUsdtDeposits,
-  type ConvertAsset,
-  type ConvertQuote,
   createUsdtWithdrawal,
-  executeUsdtConvert,
   fetchUsdtDepositInfo,
   formatMicro,
   listUsdtDeposits,
   listUsdtWithdrawals,
-  quoteUsdtConvert,
   type UsdtDepositInfo,
   type UsdtDepositRow,
   type UsdtWithdrawal,
 } from "@/lib/usdtCustodial";
+import {
+  ASSET_META, executeStableConvert, fetchStableConfig, formatMinor,
+  quoteStableConvert, type CustodialAsset, type StableQuote,
+} from "@/lib/custodialWallet";
 import {
   StepUpCodeField,
   useSendSafetyGate,
@@ -51,7 +51,7 @@ import {
   usdtSafetyDestination,
 } from "@/lib/sendSafety";
 
-const ASSETS: ConvertAsset[] = ["BTC", "USDT", "USD", "ZMW"];
+const ASSETS: CustodialAsset[] = ["BTC", "USDT", "USDC", "USD", "ZMW"];
 
 const statusLabel = (status: string) =>
   ({
@@ -76,16 +76,17 @@ export default function CustodialUsdtCard() {
   const [withdrawals, setWithdrawals] = useState<UsdtWithdrawal[]>([]);
   const [deposits, setDeposits] = useState<UsdtDepositRow[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [stableConvertEnabled, setStableConvertEnabled] = useState(false);
 
   const [wdChain, setWdChain] = useState("tron");
   const [wdAddress, setWdAddress] = useState("");
   const [wdAmount, setWdAmount] = useState("");
   const safetyGate = useSendSafetyGate();
 
-  const [cvFrom, setCvFrom] = useState<ConvertAsset>("USDT");
-  const [cvTo, setCvTo] = useState<ConvertAsset>("BTC");
+  const [cvFrom, setCvFrom] = useState<CustodialAsset>("USDT");
+  const [cvTo, setCvTo] = useState<CustodialAsset>("BTC");
   const [cvAmount, setCvAmount] = useState("");
-  const [quote, setQuote] = useState<ConvertQuote | null>(null);
+  const [quote, setQuote] = useState<StableQuote | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -95,6 +96,7 @@ export default function CustodialUsdtCard() {
         listUsdtDeposits().catch(() => []),
       ]);
       setInfo(nextInfo);
+      setStableConvertEnabled((await fetchStableConfig().catch(() => null))?.convert_enabled === true);
       setWithdrawals(wd.withdrawals);
       setDeposits(dep);
       setLoadError(null);
@@ -143,7 +145,7 @@ export default function CustodialUsdtCard() {
         </div>
         <CardDescription>
           Hold a dollar balance, deposit USDT on Tron, Ethereum and more,
-          convert between BTC, USDT, USD and ZMW at live rates.
+          convert between BTC, USDT, USDC, USD and ZMW at live rates. Full wallet: /wallet/custodial.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -434,7 +436,7 @@ export default function CustodialUsdtCard() {
               </TabsContent>
 
               <TabsContent value="convert" className="mt-4 space-y-4">
-                {!info.config.convert_enabled && (
+                {!stableConvertEnabled && (
                   <p className="text-sm text-muted-foreground">
                     Convert opens once the USDT pool is funded, so every
                     conversion is backed by real balances — never a
@@ -446,7 +448,7 @@ export default function CustodialUsdtCard() {
                     <Label>From</Label>
                     <Select
                       value={cvFrom}
-                      onValueChange={(v) => { setCvFrom(v as ConvertAsset); setQuote(null); }}
+                      onValueChange={(v) => { setCvFrom(v as CustodialAsset); setQuote(null); }}
                     >
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -468,7 +470,7 @@ export default function CustodialUsdtCard() {
                     <Label>To</Label>
                     <Select
                       value={cvTo}
-                      onValueChange={(v) => { setCvTo(v as ConvertAsset); setQuote(null); }}
+                      onValueChange={(v) => { setCvTo(v as CustodialAsset); setQuote(null); }}
                     >
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -481,10 +483,10 @@ export default function CustodialUsdtCard() {
                   <div className="flex items-end">
                     <Button
                       variant="outline"
-                      disabled={busy !== null || !cvAmount || !info.config.convert_enabled}
+                      disabled={busy !== null || !cvAmount || !stableConvertEnabled}
                       onClick={() =>
                         run("quote", async () => {
-                          const result = await quoteUsdtConvert({
+                          const result = await quoteStableConvert({
                             from: cvFrom, to: cvTo, amount: cvAmount.trim(),
                           });
                           setQuote(result.quote);
@@ -498,26 +500,20 @@ export default function CustodialUsdtCard() {
                 {quote && (
                   <div className="rounded-lg bg-muted/50 p-4 space-y-1 text-sm">
                     <p className="font-semibold">
-                      {quote.from_display} → {quote.to_display}
+                      {formatMinor(quote.from_minor, ASSET_META[quote.from_asset].decimals)} {quote.from_asset} → {formatMinor(quote.net_to_minor, ASSET_META[quote.to_asset].decimals)} {quote.to_asset}
                     </p>
                     <p className="text-muted-foreground">
-                      Rate 1 {quote.from_asset} = {quote.rate.toLocaleString(undefined, { maximumFractionDigits: 8 })}{" "}
+                      Rate 1 {quote.from_asset} = {Number(quote.rate).toLocaleString(undefined, { maximumFractionDigits: 8 })}{" "}
                       {quote.to_asset} · as of{" "}
                       {new Date(quote.rate_as_of).toLocaleTimeString()}
-                      {quote.spread_bps > 0 &&
-                        ` · includes ${(quote.spread_bps / 100).toFixed(2)}% spread`}
+                      {` · fee ${formatMinor(quote.fee_to_minor, ASSET_META[quote.to_asset].decimals)} ${quote.to_asset} (${(quote.fee_bps / 100).toFixed(2)}%) · expires ${new Date(quote.expires_at).toLocaleTimeString()}`}
                     </p>
                     <Button
                       className="mt-2"
                       disabled={busy !== null}
                       onClick={() =>
                         run("convert", async () => {
-                          await executeUsdtConvert({
-                            from: cvFrom,
-                            to: cvTo,
-                            amount: cvAmount.trim(),
-                            expectedRate: quote.rate,
-                          });
+                          await executeStableConvert(quote.id);
                           toast({ title: "Conversion complete" });
                           setQuote(null);
                           setCvAmount("");

@@ -42,6 +42,8 @@ interface Overview {
     min_deposit_micro: number;
     min_withdraw_micro: number;
     convert_spread_bps: number;
+    daily_withdraw_limit_micro?: number;
+    daily_withdraw_count_limit?: number;
   };
   pools: PoolRow[];
   total_liabilities_micro: number;
@@ -106,6 +108,9 @@ export default function UsdtPoolPanel() {
   const [txHashes, setTxHashes] = useState<Record<string, string>>({});
   const [hotWallets, setHotWallets] = useState<Record<string, string>>({});
   const [coldWallets, setColdWallets] = useState<Record<string, string>>({});
+  const [feeInputs, setFeeInputs] = useState<Record<string, string>>({});
+  const [stablePools, setStablePools] = useState<Array<Record<string, unknown>>>([]);
+  const [porSnapshot, setPorSnapshot] = useState<{ captured_at: string; assets: unknown } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -115,6 +120,16 @@ export default function UsdtPoolPanel() {
       ]);
       setOverview(nextOverview);
       setQueue(nextQueue.withdrawals);
+      const [{ data: pools }, { data: por }] = await Promise.all([
+        supabase.from("stable_asset_pools" as never)
+          .select("asset, chain, configured, observed_minor, observed_at, hot_wallet_address")
+          .order("asset").order("chain"),
+        supabase.from("stable_por_snapshots" as never)
+          .select("captured_at, assets")
+          .order("captured_at", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      setStablePools((pools ?? []) as Array<Record<string, unknown>>);
+      setPorSnapshot((por ?? null) as { captured_at: string; assets: unknown } | null);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load USDT pool.");
@@ -201,6 +216,8 @@ export default function UsdtPoolPanel() {
                 <p className="text-xs text-muted-foreground mt-1">
                   {overview.account_count} accounts · reserved{" "}
                   {formatMicro(overview.total_reserved_micro)} USDT
+                  {overview.config.daily_withdraw_limit_micro !== undefined &&
+                    ` · velocity ${formatMicro(overview.config.daily_withdraw_limit_micro)} USDT / ${overview.config.daily_withdraw_count_limit ?? "—"} per user per 24h`}
                 </p>
               </CardContent>
             </Card>
@@ -371,8 +388,60 @@ export default function UsdtPoolPanel() {
                       Set cold
                     </Button>
                   </div>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder={`Set ${pool.chain} withdraw fee (USDT, e.g. 2)`}
+                      inputMode="decimal"
+                      value={feeInputs[pool.chain] ?? ""}
+                      onChange={(e) =>
+                        setFeeInputs((prev) => ({ ...prev, [pool.chain]: e.target.value }))
+                      }
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy !== null || !feeInputs[pool.chain]}
+                      onClick={() =>
+                        run(`fee-${pool.chain}`, async () => {
+                          const fee = Number(feeInputs[pool.chain]);
+                          if (!Number.isFinite(fee) || fee < 0) throw new Error("Enter a non-negative fee in USDT.");
+                          await invokeAdmin({
+                            action: "set_fee",
+                            chain: pool.chain,
+                            fee_micro: Math.round(fee * 1_000_000),
+                          });
+                          toast({ title: "Withdraw fee set" });
+                        })
+                      }
+                    >
+                      Set fee
+                    </Button>
+                  </div>
                 </div>
               ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium">USDC pools &amp; published PoR</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {stablePools.length === 0 && (
+                <p className="text-muted-foreground">No stable asset pools observed yet — USDC is unconfigured, not zero-backed.</p>
+              )}
+              {stablePools.map((pool) => (
+                <p key={`${String(pool.asset)}-${String(pool.chain)}`} className="text-muted-foreground break-all">
+                  {String(pool.asset)} · {String(pool.chain)} · {pool.configured ? "configured" : "not configured"}
+                  {" "}· observed {pool.observed_at ? `${formatMicro(Number(pool.observed_minor))} at ${new Date(String(pool.observed_at)).toLocaleString()}` : "never (unknown, not zero)"}
+                  {" "}· hot {pool.hot_wallet_address ? String(pool.hot_wallet_address) : "not set"}
+                </p>
+              ))}
+              <p className="text-muted-foreground">
+                {porSnapshot
+                  ? `Latest published PoR snapshot: ${new Date(porSnapshot.captured_at).toLocaleString()}`
+                  : "No PoR snapshot published yet — public surface reads unconfigured."}
+              </p>
             </CardContent>
           </Card>
 

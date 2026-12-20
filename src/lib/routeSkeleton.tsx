@@ -94,6 +94,7 @@ const EXACT: Record<string, ReactNode> = {
   "/bitcoin-wallet": <BitcoinWalletSkeleton />,
   "/bitcoin-wallet/self-custody": <SelfCustodyWalletSkeleton />,
   "/wallet/crypto": <ListPageSkeleton />,
+  "/wallet/custodial": <WalletPageSkeleton />,
   "/wallet-reconciliation": <TablePageSkeleton />,
   "/transactions": <TransactionsPage />,
   "/transaction-list": <TransactionsPage />,

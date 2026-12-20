@@ -112,6 +112,7 @@ const DevelopersConnectors = lazy(() => import('@/pages/DevelopersConnectors'));
 const WebhookLogs = lazy(() => import('@/pages/WebhookLogs'));
 const CardVault = lazy(() => import('@/pages/CardVault'));
 const CryptoWallet = lazy(() => import('@/pages/CryptoWallet'));
+const CustodialWallet = lazy(() => import('@/pages/CustodialWallet'));
 
 // New feature pages
 const PaymentPlans = lazy(() => import('@/pages/PaymentPlans'));
@@ -312,6 +313,7 @@ const AnimatedRoutes = () => {
         <Route path="/bitcoin-wallet" element={<ProtectedPage><BitcoinWallet /></ProtectedPage>} />
         <Route path="/bitcoin-wallet/self-custody" element={<ProtectedPage><SelfCustodyWallet /></ProtectedPage>} />
         <Route path="/wallet/crypto" element={<ProtectedPage><CryptoWallet /></ProtectedPage>} />
+        <Route path="/wallet/custodial" element={<ProtectedPage><CustodialWallet /></ProtectedPage>} />
         <Route path="/wallet-reconciliation" element={<ProtectedPage><WalletReconciliationPage /></ProtectedPage>} />
         <Route path="/transactions" element={<ProtectedPage><Transactions /></ProtectedPage>} />
         <Route path="/transaction-list" element={<ProtectedPage><TransactionList /></ProtectedPage>} />

@@ -248,6 +248,23 @@ const MultiCurrencyWallet = () => {
           </TabsContent>
         </Tabs>
 
+        <Card className="mt-6">
+          <CardContent className="pt-6 flex flex-wrap items-center gap-3">
+            <Wallet className="h-5 w-5 text-primary shrink-0" />
+            <div className="flex-1 min-w-[220px]">
+              <p className="font-medium">Custodial wallet — BTC · USDT · USDC · USD · ZMW</p>
+              <p className="text-sm text-muted-foreground">
+                One Binance-like account: deposit, withdraw and convert,
+                with fees shown before you confirm and honest gates while
+                custodial rails are opening.
+              </p>
+            </div>
+            <Button asChild>
+              <Link to="/wallet/custodial">Open custodial wallet</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
         <CustodialUsdtCard />
 
         {/* Receiving accounts follow the feature registry (CEO
