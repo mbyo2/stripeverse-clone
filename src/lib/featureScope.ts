@@ -93,7 +93,7 @@ export const FEATURE_SCOPE = {
   },
   multiCurrency: {
     scope: "global",
-    note: "Hold ZMW, USD and EUR wallets from anywhere. Cashing ZMW out needs Zambian rails.",
+    note: "Hold ZMW, USD, EUR, GBP and other currency wallets from anywhere. Cashing ZMW out needs Zambian rails.",
   },
   invoices: {
     scope: "global",

@@ -12,11 +12,14 @@
 
 export type QrRecipient = { id: string; display_name: string | null };
 
+// Structural minimum of the Supabase client this helper needs; the
+// loose signature keeps the real client assignable without a cast
+// at every call site (its rpc is generic over generated types).
 type RpcClient = {
   rpc: (
     fn: string,
-    args: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    args?: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 };
 
 /** Resolve the recipient named in a scanned code. Null = no such user. */

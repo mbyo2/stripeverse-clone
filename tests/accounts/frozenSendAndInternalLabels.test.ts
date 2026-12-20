@@ -106,7 +106,9 @@ describe("send-path wiring: no caller discards the function body", () => {
     "../../src/pages/SendMoney.tsx",
     "../../src/components/TransferForm.tsx",
     "../../src/pages/QrPayments.tsx",
-    "../../src/hooks/useBillPayments.ts",
+    // useBillPayments removed: the pay mutation was deleted
+    // (2026-12-15) — no biller integration is connected and the hook
+    // makes no edge-function call, so there is no body to discard.
     // useBnpl removed: BNPL payments refuse (anti-fake L) — no invoke left to wire.
     "../../src/hooks/useBulkPayments.ts",
     "../../src/hooks/useEscrow.ts",

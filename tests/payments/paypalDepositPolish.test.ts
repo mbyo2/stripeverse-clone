@@ -41,8 +41,10 @@ describe("toSupportedCurrency — rows keep their own currency", () => {
 describe("Recent Activity formats amounts in the row's currency (source pins)", () => {
   it("Wallet page history passes the transaction currency to formatAmount", () => {
     const history = read("../../src/components/wallet/TransactionHistory.tsx");
+    // formatInCurrency(amount, rowCurrency) is the current native-
+    // row formatter (CurrencyContext); the pin follows the refactor.
     expect(history).toContain(
-      "formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))",
+      "formatInCurrency(transaction.amount, transaction.currency)",
     );
     expect(history).not.toContain("{formatAmount(transaction.amount)}");
   });
@@ -50,14 +52,14 @@ describe("Recent Activity formats amounts in the row's currency (source pins)", 
   it("Dashboard recent activity does the same", () => {
     const dashboard = read("../../src/pages/Dashboard.tsx");
     expect(dashboard).toContain(
-      "formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))",
+      "formatInCurrency(transaction.amount, transaction.currency)",
     );
   });
 
   it("the receipt opened from a row uses the row's currency too", () => {
     const receipt = read("../../src/components/TransactionReceipt.tsx");
     expect(receipt).toContain(
-      "formatAmount(transaction.amount, toSupportedCurrency(transaction.currency))",
+      "formatInCurrency(transaction.amount, transaction.currency)",
     );
     expect(receipt).not.toContain("${formatAmount(transaction.amount)}");
     expect(receipt).not.toContain("{formatAmount(transaction.amount)}");

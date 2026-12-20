@@ -12,7 +12,7 @@
 export interface BtcHistoryRowLike {
   amount?: number | string | null;
   currency?: string | null;
-  metadata?: Record<string, unknown> | null;
+  metadata?: unknown; // jsonb column; guarded at runtime below
 }
 
 /** True satoshis moved by a BTC history row, or null when unknowable. */

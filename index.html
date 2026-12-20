@@ -93,12 +93,9 @@
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <style>
-      .boot-fallback { background: #ffffff; color: #111827; }
-      .boot-fallback p { color: #555f6e; }
-      @media (prefers-color-scheme: dark) {
-        .boot-fallback { background: #0a0f1a; color: #f9fafb; }
-        .boot-fallback p { color: #9ca3af; }
-      }
+      /* Dark is the app default, so the boot fallback is dark too. */
+      .boot-fallback { background: #0a0f1a; color: #f9fafb; }
+      .boot-fallback p { color: #9ca3af; }
     </style>
     <script>
       // Boot watchdog — the last line of defence against a blank page.

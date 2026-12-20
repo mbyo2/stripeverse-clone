@@ -35,7 +35,7 @@ interface RecentTransaction {
   status: string;
   virtual_card_id?: string | null;
   card_masked_number?: string | null;
-  metadata?: Record<string, unknown> | null;
+  metadata?: unknown;
 }
 
 interface UserRewards {

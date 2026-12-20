@@ -33,10 +33,10 @@ const Help = () => {
     { id: '2', question: 'What are the transaction limits?', answer: 'Limits depend on your verification (KYC) status — completing verification raises your limits. BMaGlass Pay has no paid plans or upgrades: everyone uses the same account, and you only pay the percentage fee on each transaction.' },
     { id: '3', question: 'How do I add money to my wallet?', answer: 'Click "Add Money" on your Wallet page. Today you can deposit Bitcoin, or add US dollars with PayPal. Mobile Money (MTN, Airtel, Zamtel) is coming soon through direct connections to each provider.' },
     { id: '4', question: 'Are international transactions supported?', answer: 'Yes, through Bitcoin and PayPal. Virtual cards are coming soon and will work inside BMaGlass Pay only. International transfers may require completed KYC verification.' },
-    { id: '5', question: 'How secure are my transactions?', answer: 'We use AES-256 encryption, tokenised card storage, two-factor authentication, and fraud monitoring. Card numbers are never stored in raw form.' },
+    { id: '5', question: 'How secure are my transactions?', answer: 'Payments are encrypted in transit, accounts support two-factor authentication, and transactions are monitored for fraud. Card payments are not live and we store no card numbers. Plainly: BMaGlass Pay holds no Bank of Zambia licence today (authorisation is pending) and balances are not insured deposits — see the Compliance and Transparency pages.' },
     { id: '6', question: 'What should I do if my virtual card is compromised?', answer: 'Virtual cards are coming soon, so there is no live card to compromise yet. When they launch, you will be able to freeze a card instantly from your Wallet page and contact support about a replacement.' },
-    { id: '7', question: 'How do I complete KYC verification?', answer: 'Navigate to Settings → KYC or go to /kyc directly. Upload your government ID (front & back) and proof of address as files. Your selfie is different: it must be captured live with your camera inside the wizard — file uploads are not accepted for your face, for your security. Verification typically completes within 24 hours.' },
-    { id: '8', question: 'How do refunds and disputes work?', answer: 'Go to Transactions, find the transaction, and click "Dispute". Provide details and any evidence. Our team reviews within 3-5 business days and you\'ll receive a notification with the outcome.' },
+    { id: '7', question: 'How do I complete KYC verification?', answer: 'Navigate to Settings → KYC or go to /kyc directly. Upload your government ID (front & back) and proof of address as files. Your selfie is different: it must be captured live with your camera inside the wizard — file uploads are not accepted for your face, for your security. Verification is reviewed by a person, so it can take longer than a day — we do not promise a fixed turnaround.' },
+    { id: '8', question: 'How do refunds and disputes work?', answer: 'Go to Transactions, find the transaction, and click "Dispute". Provide details and any evidence. Disputes must be filed within 30 days; we review them within 3-5 business days and you\'ll receive a notification with the outcome.' },
     { id: '9', question: 'Can I use BMaGlass Pay for my business?', answer: 'Yes! Apply for a Business account through Role Management. You\'ll get access to the merchant dashboard, API keys and webhook management.' },
     { id: '10', question: 'What mobile money providers do you support?', answer: 'Mobile money is coming soon: we are connecting directly to MTN Mobile Money, Airtel Money, and Zamtel Money for deposits and withdrawals. Bitcoin deposits and withdrawals are live today.' },
   ];
@@ -71,7 +71,7 @@ const Help = () => {
         message: contactForm.message,
       });
       if (error) throw error;
-      toast({ title: "Message Sent", description: "We'll get back to you within 24 hours." });
+      toast({ title: "Message Sent", description: "We'll reply by email as soon as we can." });
       setContactForm({ name: '', email: '', subject: '', message: '' });
     } catch (error: any) {
       toast({ title: "Failed to send", description: toUserFacingError(error), variant: "destructive" });
@@ -92,7 +92,7 @@ const Help = () => {
         <div className="mb-8 text-center">
           <h1 className="text-4xl font-bold mb-4">How can we help you?</h1>
           <p className="text-xl text-muted-foreground mb-6">
-            Find answers, read guides, or contact our support team
+            Find answers, read guides, or send us a message
           </p>
           <div className="max-w-md mx-auto relative">
             <Search className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />

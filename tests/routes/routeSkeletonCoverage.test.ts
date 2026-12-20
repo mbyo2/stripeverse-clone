@@ -60,6 +60,8 @@ const GENERIC_ALLOWLIST = new Set([
   "/profile",
   "/cards",
   "/virtual-cards",
+  "/crypto-wallet",
+  "/usdt",
   "/splits",
   "/admin",
   "/admin/analytics",

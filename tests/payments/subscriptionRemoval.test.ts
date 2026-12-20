@@ -144,9 +144,14 @@ describe("subscription removal: the client subscription surface is deleted", () 
   });
 
   it("no client code invokes the subscription functions", () => {
-    const paymentSuccess = read("../../src/pages/PaymentSuccess.tsx");
-    expect(paymentSuccess).not.toContain("useSubscription");
-    expect(paymentSuccess).not.toContain("Thank you for your subscription");
+    // PaymentSuccess.tsx was removed 2026-12-20 (it rendered an
+    // unconditional fake "Payment Successful!" page); the routes
+    // must stay gone so no surface can resurrect it.
+    expect(exists("../../src/pages/PaymentSuccess.tsx")).toBe(false);
+    expect(exists("../../src/pages/PaymentFailed.tsx")).toBe(false);
+    const routes = read("../../src/components/AnimatedRoutes.tsx");
+    expect(routes).not.toContain('path="/payment-success"');
+    expect(routes).not.toContain('path="/payment-failed"');
   });
 });
 

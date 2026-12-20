@@ -80,7 +80,7 @@ export const useEscrow = () => {
       }
 
       // 3. Mark as funded with the hold transaction reference
-      const { error: updateErr } = await supabase
+      const { error: updateErr } = await (supabase as any) // escrow cols missing from generated types.ts
         .from('escrow_transactions')
         .update({
           status: 'funded',

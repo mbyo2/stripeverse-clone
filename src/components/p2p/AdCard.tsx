@@ -97,6 +97,14 @@ export default function AdCard({
 
   const fiat = Number(fiatInput);
   const sats = price && Number.isFinite(fiat) && fiat > 0 ? cryptoFromFiat(fiat, price) : 0;
+  // Platform fee disclosed BEFORE the order opens (world-release
+  // fix 2026-12-20; Pricing promises every fee is shown before you
+  // confirm). Mirrors p2p_release_crypto_btc exactly: 0.5% of the
+  // escrowed Bitcoin, floored to the sat, deducted from what the
+  // BUYER receives, charged only when the trade completes.
+  const P2P_FEE_PERCENT = 0.5;
+  const feeSats = sats > 0 ? Math.floor((sats * P2P_FEE_PERCENT) / 100) : 0;
+  const buyerReceivesSats = sats - feeSats;
   const p2pAvailableSats = p2pAccountQuery.data?.p2p.available_sats;
   const sellerShortfallSats =
     !takerBuys && p2pAvailableSats !== undefined && sats > 0
@@ -275,10 +283,24 @@ export default function AdCard({
               <div className="space-y-2">
                 <Label>{takerBuys ? "You receive" : "You sell"}</Label>
                 <div className="h-10 flex items-center px-3 rounded-md border border-input bg-muted/40 text-sm font-mono">
-                  {sats > 0 ? `${formatBtcFromSats(sats)} BTC` : "—"}
+                  {sats > 0
+                    ? `${formatBtcFromSats(takerBuys ? buyerReceivesSats : sats)} BTC`
+                    : "—"}
                 </div>
               </div>
             </div>
+
+            <p className="text-xs text-muted-foreground">
+              BMaGlass fee: {P2P_FEE_PERCENT}% of the Bitcoin, charged
+              only if the trade completes and deducted from what the
+              buyer receives
+              {sats > 0
+                ? ` — on this trade that is ${formatBtcFromSats(feeSats)} BTC, so the buyer receives ${formatBtcFromSats(buyerReceivesSats)} BTC of the ${formatBtcFromSats(sats)} BTC in escrow`
+                : ""}
+              . {takerBuys
+                ? "The amount above is what lands in your P2P account."
+                : "You receive the full kwacha amount; the fee comes out of the buyer's Bitcoin, not your payment."}
+            </p>
 
             {!takerBuys && (
               <div className="space-y-2">

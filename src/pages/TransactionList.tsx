@@ -29,7 +29,7 @@ interface TransactionRow {
   direction: string;
   payment_method: string;
   virtual_card_id?: string | null;
-  metadata?: Record<string, unknown> | null;
+  metadata?: unknown;
   card_masked_number?: string | null;
   recipient_name: string | null;
   reference: string | null;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScopeBadge } from "@/components/ScopeBadge";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -1214,6 +1214,17 @@ export default function BitcoinWallet() {
   const { canSee } = useFeatureVisibility();
   const [open, setOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
+  // Mobile bottom-nav deep links (world-release fix 2026-12-20):
+  // ?action=receive / ?action=send open the matching dialog, then
+  // the param is cleared so re-tapping the nav item reopens it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navAction = searchParams.get("action");
+  useEffect(() => {
+    if (navAction === "receive") setOpen(true);
+    else if (navAction === "send") setSendOpen(true);
+    else return;
+    setSearchParams({}, { replace: true });
+  }, [navAction, setSearchParams]);
   // Bumped on every money-state refresh so the P4 queued-withdrawals
   // section re-reads its rows alongside wallet + activity.
   const [pendingRefresh, setPendingRefresh] = useState(0);

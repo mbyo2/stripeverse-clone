@@ -47,7 +47,7 @@ const Support = () => {
     },
     {
       question: "How do I verify my identity (KYC)?",
-      answer: "Go to Settings → KYC Verification, or navigate directly to /kyc. You'll need a valid government ID (front and back, uploaded as files), a selfie captured live with your camera inside the wizard — file uploads are not accepted for your face — and proof of address. Verification typically completes within 24 hours."
+      answer: "Go to Settings → KYC Verification, or navigate directly to /kyc. You'll need a valid government ID (front and back, uploaded as files), a selfie captured live with your camera inside the wizard — file uploads are not accepted for your face — and proof of address. Verification is reviewed by a person, so it can take longer than a day — we do not promise a fixed turnaround."
     },
     {
       question: "What are the transaction limits?",
@@ -59,7 +59,7 @@ const Support = () => {
     },
     {
       question: "Can I get a refund for a failed transaction?",
-      answer: "Yes. Go to Transactions, find the transaction, and click 'Dispute'. Provide details and evidence. Our team reviews disputes within 3-5 business days."
+      answer: "Yes. Go to Transactions, find the transaction, and click 'Dispute'. Provide details and evidence. Disputes must be filed within 30 days and we review them within 3-5 business days."
     },
     {
       question: "How do I set up two-factor authentication?",
@@ -96,7 +96,7 @@ const Support = () => {
 
       if (error) throw error;
 
-      toast({ title: "Ticket Submitted", description: "We'll get back to you within 24 hours." });
+      toast({ title: "Ticket Submitted", description: "We'll reply by email as soon as we can." });
       setTicketForm({ name: '', email: '', subject: '', priority: 'medium', message: '' });
     } catch (error: any) {
       toast({ title: "Submission Failed", description: toUserFacingError(error), variant: "destructive" });

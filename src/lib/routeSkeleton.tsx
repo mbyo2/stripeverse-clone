@@ -177,8 +177,7 @@ const EXACT: Record<string, ReactNode> = {
   "/sdk-docs": <ContentPageSkeleton />,
   "/support": <ContentPageSkeleton />,
   "/help": <ContentPageSkeleton />,
-  "/payment-success": <ContentPageSkeleton />,
-  "/payment-failed": <ContentPageSkeleton />,
+  "/markets": <TablePageSkeleton />,
 };
 
 const PREFIX: Array<[string, ReactNode]> = [

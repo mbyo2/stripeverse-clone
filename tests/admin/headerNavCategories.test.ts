@@ -192,7 +192,10 @@ describe("route gates untouched — the regrouping opens nothing", () => {
       "/admin/p2p": "P2P_ADMIN_ROLES",
       "/admin/bank-payouts": "['admin', 'super_admin']",
       "/admin/paypal": "['admin', 'super_admin']",
-      "/compliance": "['admin','super_admin','business']",
+      // /compliance is public for guests/regular users since
+      // 2026-12-20; ComplianceRoute keeps the console behind the
+      // same admin/super_admin/business audience (pinned below).
+      "/compliance": "<ComplianceRoute />",
     };
     for (const route of ADMIN_ROUTES) {
       const line = routes
@@ -202,6 +205,10 @@ describe("route gates untouched — the regrouping opens nothing", () => {
       expect(line).toContain(expectedGate[route] ?? "roles={ADMIN_ROLES}");
       expect(line).not.toContain("roles={['super_admin']}");
     }
+    // The compliance console audience is unchanged inside
+    // ComplianceRoute — only the public page was added in front.
+    expect(routes).toContain("const consoleRoles: Role[] = ['admin', 'super_admin', 'business'];");
+    expect(routes).toContain("<PublicCompliance />");
   });
 });
 

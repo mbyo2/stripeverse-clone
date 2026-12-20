@@ -45,7 +45,6 @@ const PageSkeleton = ({ cards = 3, showHeader = true, showChart = false, title =
         </CardContent>
       </Card>
     </main>
-    {showHeader && }
   </div>
 );
 
