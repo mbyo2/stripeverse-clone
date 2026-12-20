@@ -20,6 +20,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { SkeletonTableRows } from "@/components/ui/skeletons";
 import { useAuth } from '@/contexts/AuthContext';
 import { useVisibilityPolling } from '@/lib/polling';
+import StablecoinPosCard from '@/components/payments/StablecoinPosCard';
 
 // Bitcoin POS — data bridge. This page is a merchant data tool, not a
 // checkout: create a payment request at the till, the customer pays
@@ -407,6 +408,9 @@ export default function BitcoinPos() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Stablecoin POS: renders only when the server advertises it */}
+        <StablecoinPosCard />
 
         {/* ── Requests list ────────────────────────────────── */}
         <Card className="mt-6">

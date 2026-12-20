@@ -102,8 +102,12 @@ describe("PublicCheckout — unconnected fiat methods are not offered at all", (
     expect(pageSource).toContain("...(mobileMoneyAvailable ? [{ id: 'mobile_money' as const");
     expect(pageSource).toContain("setMobileMoneyAvailable(described.mobile_money_available === true)");
     // The Bitcoin-only notice must not claim exclusivity when the
-    // seller takes mobile money.
-    expect(pageSource).toContain("{!payerId && !mobileMoneyAvailable && (");
+    // seller takes mobile money — or when stablecoin is advertised.
+    expect(pageSource).toContain("{!payerId && !mobileMoneyAvailable && !stablecoinCapability && (");
+    // Stablecoin tile exists ONLY behind the server-advertised
+    // capability (Stream E): no capability, no tile, ever.
+    expect(pageSource).toContain("...(stablecoinCapability ? [{ id: 'stablecoin' as const");
+    expect(pageSource).toContain("parseStablecoinCapability(described.stablecoin)");
   });
 
   it("no method is declared unavailable and no 'Not available yet' tile renders", () => {
@@ -122,7 +126,7 @@ describe("PublicCheckout — unconnected fiat methods are not offered at all", (
     // The guard also excludes the mobile-money selection: the wallet
     // Pay button can never submit a mobile-money payment (the momo
     // panel runs its own create/status flow).
-    expect(pageSource).toContain("{!bitcoinSelected && !momoSelected && paymentMethod === 'wallet' && (");
+    expect(pageSource).toContain("{!bitcoinSelected && !momoSelected && !stableSelected && paymentMethod === 'wallet' && (");
     expect(pageSource).toContain("Pay ${linkData?.currency} ${payTotal.toFixed(2)}");
   });
 });
