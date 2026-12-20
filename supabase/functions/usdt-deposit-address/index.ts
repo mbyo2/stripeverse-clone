@@ -5,11 +5,12 @@
 //
 // Honest states, never fake addresses:
 //   * xpub secret absent  -> { status: "not_configured" } per family
-//   * deposits flag off   -> addresses still assignable (so the CEO
-//     can verify derivation before enabling) but the response says
-//     deposits_enabled: false and the UI must not invite deposits.
-//     If funds arrive anyway the watcher credits them — money that
-//     arrived is never ignored because a flag was off.
+//   * deposits flag off   -> NO address is derived or returned
+//     (status "not_enabled", addresses []). Showing a real address +
+//     QR while withdrawals are disabled traps early senders' funds.
+//     If funds arrive anyway (address known from before) the watcher
+//     still credits them — money that arrived is never ignored
+//     because a flag was off.
 //
 // POST {} (user JWT) ->
 //   { config, chains, account: {balance_micro, reserved_micro,
@@ -97,10 +98,16 @@ serve(async (req) => {
   const user = (auth as { user: { id: string } }).user;
   const admin = adminClient();
   try {
-    const [config, evm, tron, account] = await Promise.all([
-      loadUsdtConfig(admin),
-      familyAddresses(admin, user.id, "evm"),
-      familyAddresses(admin, user.id, "tron"),
+    const config = await loadUsdtConfig(admin);
+    const notEnabled = {
+      status: "not_enabled",
+      message:
+        "USDT deposits are not open yet. No deposit address is shown until deposits are enabled — please do not send USDT yet.",
+      addresses: [],
+    };
+    const [evm, tron, account] = await Promise.all([
+      config.deposits_enabled ? familyAddresses(admin, user.id, "evm") : Promise.resolve(notEnabled),
+      config.deposits_enabled ? familyAddresses(admin, user.id, "tron") : Promise.resolve(notEnabled),
       admin
         .from("usdt_accounts")
         .select("balance_micro, reserved_micro")

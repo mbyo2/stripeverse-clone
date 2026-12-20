@@ -29,6 +29,7 @@ class Builder {
   constructor(private state: any, private table: string) {}
   select() { if (!this.op) this.op = "select"; return this; }
   insert(row: any) { this.op = "insert"; this.payload = row; return this; }
+  update(row: any) { this.op = "update"; this.payload = row; return this; }
   delete() { this.op = "delete"; return this; }
   eq(k: string, v: unknown) { this.filters.push([k, v]); return this; }
   single() { this.singleFlag = true; return this; }
@@ -46,6 +47,12 @@ class Builder {
       const row = { id: `del_${s.deliveries.length + 1}`, ...this.payload };
       s.deliveries.push(row);
       return this.singleFlag ? { data: { id: row.id }, error: null } : { data: null, error: null };
+    }
+    if (this.table === "developer_webhook_deliveries" && this.op === "update") {
+      const id = this.filters.find(([k]) => k === "id")?.[1];
+      const row = s.deliveries.find((d: any) => d.id === id);
+      if (row) Object.assign(row, this.payload);
+      return { data: null, error: null };
     }
     if (this.table === "payment_link_paid_dispatches" && this.op === "insert") {
       if (s.claims.has(this.payload.owner_transaction_id)) {
@@ -115,21 +122,18 @@ describe("payment_link.paid dispatcher", () => {
     expect(KNOWN_DEVELOPER_EVENTS).toContain("payment_link.paid");
   });
 
-  it("dispatches to subscribed + legacy all-events endpoints only, signed and logged", async () => {
+  it("dispatches to explicitly subscribed endpoints only, signed and logged", async () => {
     const out = await dispatchPaymentLinkPaid(db(), LINK, SETTLEMENT);
     expect(out.dispatched).toBe(true);
     expect(out.alreadyDispatched).toBe(false);
-    // hook_paid (subscribed) + hook_all (empty events = all); NOT
-    // hook_other (different event), NOT hook_off (inactive, filtered
-    // by the dispatcher's own is_active query in production — the
-    // fake applies the eq filter the dispatcher sends).
+    // Fix wave D: empty events = subscribed to NOTHING (hook_all must
+    // NOT receive live payment data); NOT hook_other, NOT hook_off.
     expect(fetchCalls.map((c) => c.url).sort()).toEqual([
-      "https://shop.example/all",
       "https://shop.example/hook",
     ]);
-    expect(state.deliveries).toHaveLength(2);
+    expect(state.deliveries).toHaveLength(1);
     expect(state.deliveries.every((d: any) => d.event_type === "payment_link.paid" && d.status === "delivered" && d.response_status === 200)).toBe(true);
-    expect(out.deliveries).toHaveLength(2);
+    expect(out.deliveries).toHaveLength(1);
   });
 
   it("payload carries link identity, settlement facts and merchant reference", async () => {
@@ -153,12 +157,14 @@ describe("payment_link.paid dispatcher", () => {
     expect(evt.data.settled_at).toBe(SETTLEMENT.settledAt);
   });
 
-  it("signature is HMAC-SHA256 over the exact body, per-endpoint secret", async () => {
+  it("signature is timestamped t/v1 HMAC over t.body (replay window)", async () => {
     await dispatchPaymentLinkPaid(db(), LINK, SETTLEMENT);
     for (const call of fetchCalls) {
-      const secret = call.url.endsWith("/all") ? "whsec_all" : "whsec_paid";
-      const expected = "sha256=" + createHmac("sha256", secret).update(call.body).digest("hex");
-      expect(call.headers["X-BMaGlass-Signature"]).toBe(expected);
+      const m = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(call.headers["X-BMaGlass-Signature"]);
+      expect(m).not.toBeNull();
+      const expected = createHmac("sha256", "whsec_paid").update(`${m![1]}.${call.body}`).digest("hex");
+      expect(m![2]).toBe(expected);
+      expect(Math.abs(Date.now() / 1000 - Number(m![1]))).toBeLessThan(300);
       expect(call.headers["X-BMaGlass-Event"]).toBe("payment_link.paid");
     }
   });
@@ -171,7 +177,7 @@ describe("payment_link.paid dispatcher", () => {
     expect(replay.dispatched).toBe(false);
     expect(replay.alreadyDispatched).toBe(true);
     expect(fetchCalls).toHaveLength(callsAfterFirst);
-    expect(state.deliveries).toHaveLength(2);
+    expect(state.deliveries).toHaveLength(1);
   });
 
   it("a second, distinct settlement on the same link dispatches again", async () => {
@@ -181,13 +187,17 @@ describe("payment_link.paid dispatcher", () => {
       ownerTransactionId: "55555555-5555-5555-5555-555555555555",
     });
     expect(second.dispatched).toBe(true);
-    expect(state.deliveries).toHaveLength(4);
+    expect(state.deliveries).toHaveLength(2);
   });
 
-  it("a dead endpoint is a logged failure, not an exception", async () => {
+  it("a dead endpoint is queued for retry, not lost and not an exception", async () => {
     vi.stubGlobal("fetch", async () => ({ ok: false, status: 500, text: async () => "err" }));
     const out = await dispatchPaymentLinkPaid(db(), LINK, SETTLEMENT);
     expect(out.dispatched).toBe(true);
-    expect(state.deliveries.every((d: any) => d.status === "failed" && d.response_status === 500)).toBe(true);
+    expect(state.deliveries).toHaveLength(1);
+    expect(state.deliveries[0].status).toBe("retrying");
+    expect(state.deliveries[0].attempts).toBe(1);
+    expect(state.deliveries[0].response_status).toBe(500);
+    expect(state.deliveries[0].next_retry_at).toBeTruthy();
   });
 });

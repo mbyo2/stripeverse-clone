@@ -61,8 +61,11 @@ export function environmentFromKeyString(raw: string): Environment | null {
 }
 
 /** Least-privilege scope allowlist for newly issued keys. Nothing on
- *  this list can withdraw, pay out, change a settlement destination,
- *  change the business country, or manage keys — by construction. */
+ *  this list can withdraw to an external rail, change a settlement
+ *  destination, change the business country, or manage keys.
+ *  `transfers:write` CAN move wallet money to another BMaGlass user
+ *  (POST /transfers) — it is deliberately NOT in the default set and
+ *  minting it must be a warned, deliberate action. */
 export const ALLOWED_KEY_SCOPES = [
   "config:read",
   "invoices:create",
@@ -95,17 +98,27 @@ export const DEFAULT_KEY_SCOPES = [
 ] as const;
 
 export function sanitizeScopes(input: unknown): { scopes: string[]; rejected: string[] } {
-  if (!Array.isArray(input) || input.length === 0) {
+  // Omitted scopes (undefined) = the documented default set.
+  // Anything PRESENT but malformed is rejected whole — never
+  // silently defaulted or trimmed: a string "wallets:read" used to
+  // mint the full default set, and [123] minted scopes: [] which
+  // the API then treated as a legacy read grant. Callers refuse the
+  // mint when `rejected` is non-empty.
+  if (input === undefined) {
     return { scopes: [...DEFAULT_KEY_SCOPES], rejected: [] };
+  }
+  if (!Array.isArray(input) || input.length === 0) {
+    return { scopes: [], rejected: ["scopes must be a non-empty array of scope names"] };
   }
   const allowed = new Set<string>(ALLOWED_KEY_SCOPES as unknown as string[]);
   const scopes: string[] = [];
   const rejected: string[] = [];
   for (const s of input) {
-    if (typeof s !== "string") continue;
-    if (allowed.has(s)) { if (!scopes.includes(s)) scopes.push(s); }
-    else rejected.push(s);
+    if (typeof s !== "string" || !allowed.has(s)) {
+      rejected.push(typeof s === "string" ? s : `non-string scope (${typeof s})`);
+    } else if (!scopes.includes(s)) scopes.push(s);
   }
+  if (rejected.length > 0) return { scopes: [], rejected };
   return { scopes, rejected };
 }
 

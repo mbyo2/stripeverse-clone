@@ -2,6 +2,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0'
 import { requireAuth } from '../_shared/auth.ts'
+import { assertSafeWebhookUrl } from '../_shared/url-guard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -21,16 +22,9 @@ serve(async (req) => {
 
     const { url, events, business_id } = await req.json();
     
-    // URL validation — must be https and not private/loopback
-    let parsed: URL
-    try { parsed = new URL(url) } catch { throw new Error('Invalid webhook URL') }
-    if (parsed.protocol !== 'https:') throw new Error('Webhook URL must use HTTPS')
-    const host = parsed.hostname.toLowerCase()
-    if (
-      host === 'localhost' || host === '127.0.0.1' || host === '::1' ||
-      host.endsWith('.local') || /^10\./.test(host) || /^192\.168\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) throw new Error('Webhook URL host not allowed')
+    // SSRF guard (shared): HTTPS only, no private/loopback/link-local/
+    // CGNAT/reserved hosts, no integer-IP spellings, no URL credentials.
+    assertSafeWebhookUrl(url)
 
     // Create Supabase client
     const supabaseClient = createClient(

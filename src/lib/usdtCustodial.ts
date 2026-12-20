@@ -28,7 +28,7 @@ export interface UsdtConfig {
 }
 
 export interface UsdtFamilyState {
-  status: "ready" | "not_configured";
+  status: "ready" | "not_configured" | "not_enabled";
   message?: string;
   addresses: Array<{
     chain: string;

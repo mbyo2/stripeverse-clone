@@ -411,14 +411,14 @@ describe("mastercard-processing edge function — source pins", () => {
 describe("create-virtual-card provider branch — source pins", () => {
   it("routes mastercard issuance through Processing only when MASTERCARD_ENV is set", () => {
     const branchIdx = createCard.indexOf('Deno.env.get("MASTERCARD_ENV") && schema.provider === "mastercard"');
-    const localIdx = createCard.indexOf("rpc('generate_card_number')");
     expect(branchIdx).toBeGreaterThanOrEqual(0);
-    expect(localIdx).toBeGreaterThan(branchIdx);
+    // Fix wave D: no local generation fallback exists at all.
+    expect(createCard).not.toContain("generate_card_number");
     expect(createCard).toContain("createCardViaProcessing({");
   });
-  it("labels issuance honestly in both paths", () => {
+  it("labels issuance honestly; no local path remains", () => {
     expect(createCard).toContain('issuance: "mastercard_processing"');
-    expect(createCard).toContain('issuance: "local"');
+    expect(createCard).not.toContain('issuance: "local"');
   });
   it("stores provider references and claims no provider CVV", () => {
     expect(createCard).toContain("provider_client_id: providerClientId");

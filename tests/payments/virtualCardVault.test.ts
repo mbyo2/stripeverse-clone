@@ -140,10 +140,11 @@ describe("manage-virtual-card — reveal path ordering", () => {
 });
 
 describe("create-virtual-card — new cards are vaulted", () => {
-  it("encrypts PAN+CVV under the env-only vault key on the local path", () => {
+  it("encrypts the CMS PAN under the env-only vault key (no local path)", () => {
     expect(createFn).toContain("cardVaultKeyFromEnv()");
-    expect(createFn).toContain("encryptCardDetails({ pan: cardNumber, cvv }, vaultKey)");
-    expect(createFn).toContain("details_ciphertext: envelope.ciphertext");
+    expect(createFn).toContain("encryptCardDetails({ pan, cvv: null }, processingVaultKey)");
+    expect(createFn).toContain("details_ciphertext: processingEnvelope.ciphertext");
+    expect(createFn).not.toContain("generate_card_number");
   });
 
   it("keeps the admin-only creation gate", () => {

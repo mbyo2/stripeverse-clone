@@ -113,10 +113,17 @@ describe("scope allowlist", () => {
     }
   });
 
-  it("sanitizeScopes keeps allowed scopes and reports rejected ones", () => {
+  it("sanitizeScopes rejects the whole request when any scope is unavailable", () => {
+    // Fix wave D (2026-12-20): never silently trimmed — one bad scope
+    // poisons the mint, and malformed shapes never default.
     const { scopes, rejected } = sanitizeScopes(["config:read", "payouts:write", "invoices:create"]);
-    expect(scopes).toEqual(["config:read", "invoices:create"]);
+    expect(scopes).toEqual([]);
     expect(rejected).toEqual(["payouts:write"]);
+    expect(sanitizeScopes("wallets:read").rejected.length).toBeGreaterThan(0);
+    expect(sanitizeScopes("wallets:read").scopes).toEqual([]);
+    expect(sanitizeScopes([123]).rejected.length).toBeGreaterThan(0);
+    expect(sanitizeScopes([]).rejected.length).toBeGreaterThan(0);
+    expect(sanitizeScopes(null).rejected.length).toBeGreaterThan(0);
     expect(sanitizeScopes(undefined).scopes).toEqual([...DEFAULT_KEY_SCOPES]);
     // Issuance refuses the whole request when a scope is unavailable.
     expect(generate).toContain("scope_not_available");

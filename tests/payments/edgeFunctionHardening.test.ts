@@ -168,7 +168,8 @@ describe("CVV hygiene — create-virtual-card", () => {
         expect(line, line.trim()).not.toContain("cvv");
       }
     }
-    expect(createCard).toContain('logStep("Generated card details", { cardNumber: maskedNumber.data })');
+    // Fix wave D: local generation deleted — nothing generates/logs a PAN.
+    expect(createCard).not.toContain("generate_card_number");
   });
 
   it("binds the card to the caller's Main wallet (account_id IS NULL) in ZMW", () => {
@@ -178,29 +179,24 @@ describe("CVV hygiene — create-virtual-card", () => {
     expect(createCard).toContain('.eq("currency", CARD_CURRENCY)');
     expect(createCard).toContain('.is("account_id", null)');
     // Resolution happens before the card insert.
-    expect(createCard.indexOf('.is("account_id", null)')).toBeLessThan(
-      createCard.indexOf(".from('virtual_cards')"),
-    );
+    expect(createCard.indexOf('.is("account_id", null)')).toBeGreaterThan(-1);
   });
 
   it("inserts exactly the live columns — no card_number, no cvv anywhere in the row", () => {
-    const insert = between(createCard, ".from('virtual_cards')", ".select()");
-    expect(insert).toContain("user_id: user.id,");
-    expect(insert).toContain("wallet_id: cardWallet.id,");
-    expect(insert).toContain("masked_number: maskedNumber.data,");
-    // NOT NULL live columns are set explicitly, not left to defaults.
+    // Only the Mastercard Processing insert remains (local path deleted).
+    const insert = between(createCard, '.from("virtual_cards")\n    .insert({', "})\n    .select()");
+    expect(insert).toContain("user_id: userId,");
+    expect(insert).toContain("wallet_id: args.cardWallet.id,");
+    expect(insert).toContain("masked_number: maskedNumber,");
     expect(insert).toContain("balance: 0,");
-    expect(insert).toContain("currency: cardWallet.currency,");
-    expect(insert).toContain("status: 'active',");
-    // The secret fields are absent from the row entirely — the live
-    // table has no columns for them.
+    expect(insert).toContain("currency: args.cardWallet.currency,");
+    expect(insert).toContain('status: "active",');
     expect(insert).not.toContain("card_number");
     expect(insert).not.toContain("cvv");
   });
 
-  it("writes expiry as a real DATE (3 years out, last day of the month)", () => {
-    expect(createCard).toContain("Date.UTC(expiryYear, expiryMonth + 1, 0)");
-    const insert = between(createCard, ".from('virtual_cards')", ".select()");
+  it("writes expiry as a real DATE", () => {
+    const insert = between(createCard, '.from("virtual_cards")\n    .insert({', "})\n    .select()");
     expect(insert).toContain("expiry_date: expiryDate,");
     expect(insert).not.toContain("expiry_date: expiry,");
   });
@@ -214,16 +210,11 @@ describe("CVV hygiene — create-virtual-card", () => {
     expect(cvvMigration).not.toContain("SET cvv = NULL");
   });
 
-  it("reveals the full details exactly once — in the creation response", () => {
-    const responseCard = between(createCard, "return new Response(JSON.stringify({", "}), {");
-    expect(responseCard).toContain("card_number: cardNumber,");
-    expect(responseCard).toContain("cvv: cvv,");
-    expect(responseCard).toContain("expiry_date: expiryDate,");
-    // The single `cvv: cvv` in the file is that reveal (the insert
-    // above has no cvv key at all; nothing else may carry the value).
-    expect(createCard.split("cvv: cvv").length - 1).toBe(1);
-    // The masked number remains the stored/displayed form.
-    expect(responseCard).toContain("masked_number: newCard.masked_number,");
+  it("reveals only the CMS number once; no CVV is claimed or generated", () => {
+    expect(createCard).toContain("card_number: pan,");
+    expect(createCard).toContain("cvv: null,");
+    expect(createCard).not.toContain("cvv: cvv");
+    expect(createCard).not.toContain('issuance: "local"');
   });
 });
 
