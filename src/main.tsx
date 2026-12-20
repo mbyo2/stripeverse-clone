@@ -9,8 +9,10 @@ import { installChunkRecovery } from './lib/chunkRecovery'
 // the user on an error screen (see lib/chunkRecovery.ts).
 installChunkRecovery();
 
+// Dark is the default theme (CEO standing rule); a stored user
+// choice still wins via next-themes.
 createRoot(document.getElementById("root")!).render(
-  <ThemeProvider attribute="class" defaultTheme="light">
+  <ThemeProvider attribute="class" defaultTheme="dark">
     <App />
   </ThemeProvider>
 );

@@ -1,24 +1,26 @@
 import { Link, useLocation } from 'react-router';
-import { Home, Bitcoin, ArrowRightLeft, QrCode, Bell, User, Send } from 'lucide-react';
+import { Home, Bitcoin, Bell, Send, ArrowDownToLine } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
-import { useState } from 'react';
 
 const MobileBottomNav = () => {
   const location = useLocation();
   const { user } = useAuth();
-  const [showMore, setShowMore] = useState(false);
 
   if (!user) return null;
 
-  // The Bitcoin wallet is the main product, so it holds the second slot
-  // with an orange chip; the fiat wallet stays one tap away via the header
-  // drawer and the dashboard.
+  // The Bitcoin wallet is the main product, so it holds the centre
+  // slot with an orange chip. Send and Receive are always visible
+  // (CEO standing rule) and point at the Bitcoin wallet's own
+  // send/receive dialogs via ?action= — the old Send pointed at
+  // /transfer (Zambia-only ZMW) and Receive was absent entirely
+  // (world-release fix 2026-12-20). QR Pay stays reachable from the
+  // dashboard/header drawer.
   const navItems = [
     { icon: Home, label: 'Home', path: '/dashboard', featured: false },
+    { icon: ArrowDownToLine, label: 'Receive', path: '/bitcoin-wallet?action=receive', featured: false },
     { icon: Bitcoin, label: 'Bitcoin', path: '/bitcoin-wallet', featured: true },
-    { icon: Send, label: 'Send', path: '/transfer', featured: false },
-    { icon: QrCode, label: 'QR Pay', path: '/qr-payments', featured: false },
+    { icon: Send, label: 'Send', path: '/bitcoin-wallet?action=send', featured: false },
     { icon: Bell, label: 'Alerts', path: '/notifications', featured: false },
   ];
 
@@ -26,7 +28,7 @@ const MobileBottomNav = () => {
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border md:hidden safe-area-inset-bottom">
       <div className="flex items-center justify-around h-16">
         {navItems.map((item) => {
-          const isActive = location.pathname === item.path;
+          const isActive = location.pathname === item.path.split('?')[0] && !item.path.includes('?action=');
           return (
             <Link
               key={item.path}

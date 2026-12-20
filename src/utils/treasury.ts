@@ -313,12 +313,12 @@ export function formatFeeAmount(row: { amount: number | null; amount_sats: numbe
 // ---------------------------------------------------------------------
 
 export async function fetchTreasuryOverview(range: TreasuryRange): Promise<TreasuryOverview> {
-  const { data, error } = await supabase.rpc("treasury_overview", {
+  const { data, error } = await (supabase as any).rpc("treasury_overview", { // RPC missing from generated types.ts
     p_from: range.from.toISOString(),
     p_to: range.to.toISOString(),
   });
   if (error) throw error;
-  return (data as TreasuryOverview) ?? EMPTY_OVERVIEW;
+  return (data as unknown as TreasuryOverview) ?? EMPTY_OVERVIEW;
 }
 
 /**
@@ -365,7 +365,7 @@ export async function fetchTreasuryReport(
   limit: number,
   offset: number,
 ): Promise<TreasuryReport> {
-  const { data, error } = await supabase.rpc("treasury_report", {
+  const { data, error } = await (supabase as any).rpc("treasury_report", { // RPC missing from generated types.ts
     p_from: range.from.toISOString(),
     p_to: range.to.toISOString(),
     p_currency: filters.currency,
@@ -377,7 +377,7 @@ export async function fetchTreasuryReport(
     p_offset: offset,
   });
   if (error) throw error;
-  return (data as TreasuryReport) ?? { total: 0, totals: [], rows: [] };
+  return (data as unknown as TreasuryReport) ?? { total: 0, totals: [], rows: [] };
 }
 
 /** True when the RPC refused because the caller is not a super admin. */

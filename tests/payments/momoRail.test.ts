@@ -258,10 +258,25 @@ describe("white-label: the rail's name is never user-visible", () => {
       else if (/\.(ts|tsx)$/.test(entry)) yield p;
     }
   }
-  it("appears nowhere in the frontend source", () => {
+  it("appears in no user-visible frontend source", () => {
+    // White-label intent (CEO 2026-11-09): customers/merchants never
+    // see the rail's name. Admin-only float surfaces name the rail
+    // they reconcile (the lenco_zmw enum is also a stored DB value),
+    // and internal comments may name it; every other frontend file
+    // must stay rail-free. CollectPayments/featureVisibility copy
+    // named it to users until the 2026-12-20 world-release fix.
+    const ADMIN_OR_INTERNAL = new Set([
+      "src/components/admin/FloatPanel.tsx",
+      "src/pages/AdminFloat.tsx",
+      "src/utils/float.ts",
+      "src/hooks/useBillPayments.ts", // comment only
+      "src/lib/featureScope.ts", // comment only
+    ]);
     const offenders: string[] = [];
     for (const file of walk(resolve(root, "src"))) {
-      if (/lenco/i.test(readFileSync(file, "utf8"))) offenders.push(file);
+      const rel = file.slice(root.length + 1);
+      if (ADMIN_OR_INTERNAL.has(rel)) continue;
+      if (/lenco/i.test(readFileSync(file, "utf8"))) offenders.push(rel);
     }
     expect(offenders).toEqual([]);
   });

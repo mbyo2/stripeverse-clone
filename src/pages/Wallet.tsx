@@ -242,7 +242,7 @@ const Wallet = () => {
           {depositMethod === 'paypal' && !PAYPAL_AVAILABLE
             ? "PayPal deposits are coming soon — they aren't available yet."
             : depositMethod === 'paypal'
-            ? "You'll be redirected to PayPal. Your wallet is credited once the payment is confirmed."
+            ? "You'll be redirected to PayPal. Your wallet is credited with the amount PayPal confirms — BMaGlass charges no receiving fee on deposits into your own wallet (the 1% PayPal fee applies to payments you receive through checkout and payment links). PayPal's own processing fee, where it applies, is charged by PayPal."
             : depositMethod === 'moonpay_card' && !moonpayEnabled
             ? "Buy Bitcoin with a debit or credit card, delivered straight to your wallet. Purchases are in US dollars and completed on MoonPay. For this wallet, card buying is available soon — you can buy by card now in your self-custody wallet."
             : depositMethod === 'moonpay_card'

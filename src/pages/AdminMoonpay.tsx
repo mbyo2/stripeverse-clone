@@ -127,6 +127,7 @@ const AdminMoonpay = () => {
         configured: Boolean(data.configured),
         environment:
           typeof data.environment === "string" ? data.environment : null,
+        keyEnvironmentMismatch: Boolean(data.keyEnvironmentMismatch),
         publishableKeyPresent: Boolean(data.publishableKeyPresent),
         secretKeyPresent: Boolean(data.secretKeyPresent),
         webhookKeyPresent: Boolean(data.webhookKeyPresent),

@@ -16,7 +16,7 @@ const About = () => {
 
   const stats = [
     { value: "Lusaka", label: "Founded in Zambia" },
-    { value: "ZMW · USD · GBP", label: "Currencies Supported" },
+    { value: "ZMW · USD · EUR · GBP", label: "Currencies Supported" },
     { value: "Bitcoin + Lightning", label: "Built In" },
     { value: "Email", label: "Support" },
   ];

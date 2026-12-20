@@ -31,9 +31,9 @@ const businessSettingsSchema = z.object({
   businessAddress: z.string().min(5, "Please enter your business address."),
   businessCity: z.string().min(2, "Please enter your city."),
   businessCountry: z.string().min(2, "Please enter your country."),
-  autoSettlement: z.boolean().default(false),
+  autoSettlement: z.boolean(),
   settlementFrequency: z.enum(["daily", "weekly", "monthly"]),
-  mobileMoney: z.boolean().default(false),
+  mobileMoney: z.boolean(),
 });
 
 type BusinessSettingsFormValues = z.infer<typeof businessSettingsSchema>;

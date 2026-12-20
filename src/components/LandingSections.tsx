@@ -61,7 +61,7 @@ export const PhotoBand = () => {
       <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 h-[460px] md:h-[520px] flex items-end pb-14 md:pb-20">
         <FadeIn duration={0.6} distance={20}>
           <p className="font-display font-extrabold text-white tracking-[-0.025em] leading-[1.08] text-[36px] md:text-[56px] max-w-2xl">
-            Sell Bitcoin from your phone — wherever you are in the world.
+            Your Bitcoin wallet — wherever you are in the world.
           </p>
         </FadeIn>
       </div>
@@ -74,7 +74,7 @@ export const BitcoinSection = () => (
     image="https://images.unsplash.com/photo-1518546305927-5a555bb7020d?q=80&w=1600&auto=format&fit=crop"
     imageAlt="A physical Bitcoin coin in front of a live trading chart"
     headline="Bitcoin, right beside your everyday money"
-    copy="Sell Bitcoin, hold it next to your everyday balance, and send it on-chain or over Lightning — to anyone, anywhere. Keep it in your BMaGlass wallet — or hold your own keys with a seed-phrase wallet. The choice is yours."
+    copy="Hold Bitcoin next to your everyday balance, and send it on-chain or over Lightning — to anyone, anywhere. In Zambia you can also sell Bitcoin for kwacha. Keep it in your BMaGlass wallet — or hold your own keys with a seed-phrase wallet. The choice is yours."
     linkTo="/bitcoin-wallet"
     linkLabel="Open the Bitcoin wallet"
   />
@@ -121,7 +121,7 @@ export const CheckoutSection = () => (
     image="https://images.unsplash.com/photo-1563013544-824ae1b704d3?q=80&w=1600&auto=format&fit=crop"
     imageAlt="A customer paying online by card on a laptop"
     headline="Get paid straight into your wallet"
-    copy="Send payment links and invoices, and take Bitcoin at the till with BMaGlass POS — every payment settles into your wallet, ready to hold, send or withdraw."
+    copy="Send payment links and invoices, and take Bitcoin at the till with BMaGlass POS — payments settle into your wallet, ready to hold or send. Withdrawals settle when the payout pool covers them; if it cannot, we refuse before taking anything."
     linkTo="/business"
     linkLabel="Explore business tools"
   />
@@ -133,7 +133,7 @@ export const BusinessSection = () => (
     image="https://images.unsplash.com/photo-1573164713988-8665fc963095?q=80&w=1600&auto=format&fit=crop"
     imageAlt="An engineer with a laptop working inside a secure data centre"
     headline="One wallet for your whole business"
-    copy="Hold kwacha, dollars and pounds in one wallet, pay staff and suppliers, and see every payment your business takes in one place — right alongside your Bitcoin."
+    copy="Hold kwacha, dollars, euros and pounds in one wallet and see every payment your business takes in one place — right alongside your Bitcoin. Cashing kwacha out needs Zambian rails."
     linkTo="/multi-currency"
     linkLabel="Explore multi-currency"
   />

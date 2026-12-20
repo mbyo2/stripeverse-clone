@@ -46,7 +46,7 @@ const fetchVirtualCard = async (cardId: string) => {
   // browser. has_vaulted_details is the generated flag the UI
   // branches on — vaulted cards can be revealed again after
   // password re-auth; legacy cards honestly cannot.
-  const { data: row, error } = await supabase
+  const { data: row, error } = await (supabase as any) // has_vaulted_details missing from generated types.ts
     .from('virtual_cards')
     .select('id, user_id, wallet_id, name, masked_number, expiry_date, balance, currency, status, provider, card_type, daily_limit, monthly_limit, transaction_limit, online_transactions, international_transactions, has_vaulted_details, created_at, updated_at')
     .eq('id', cardId)

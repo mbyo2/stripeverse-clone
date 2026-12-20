@@ -121,7 +121,7 @@ export const FEATURE_REGISTRY: Record<FeatureKey, FeatureDefinition> = {
     note: "Legacy bank-transfer page: every primary action is a disabled '(not yet available)' button. Bank cash-out, when it opens, is the wallet's bank withdrawal rail — not this page.",
   },
   collectPayments: {
-    note: "Collection overview page stays admin-visible while mobile-money collection is sandbox-only (merchant-own Lenco account; production keys pending). Payment links and POS are the live collection tools for regular users.",
+    note: "Collection overview page stays admin-visible while mobile-money collection is sandbox-only (merchant-own gateway account; production keys pending). Payment links and POS are the live collection tools for regular users.",
   },
   ussdAccess: {
     note: "The page's only action ('Generate USSD Code') is disabled as not yet available; no USSD channel is connected.",

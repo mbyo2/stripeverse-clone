@@ -23,6 +23,8 @@ import {
 
 interface PaymentLinkData {
   id: string;
+  /** Link owner's user id (describe payload) — own-link guard. */
+  user_id: string;
   title: string;
   description: string | null;
   amount: number | null;

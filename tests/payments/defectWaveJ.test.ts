@@ -179,10 +179,14 @@ describe("wave J: ussd-payment invents nothing", () => {
 });
 
 describe("wave J: collect-payments mobile-money truth", () => {
-  it("says Lenco sandbox, not 'not connected'", () => {
+  it("says sandbox, not 'not connected' (rail stays white-labelled)", () => {
     const page = read("../../src/pages/CollectPayments.tsx");
     expect(page).not.toContain("not connected yet");
-    expect(page).toContain("Lenco");
+    // The sandbox truth is the pin; the rail's name is not — the
+    // white-label rule (momoRail.test.ts) keeps it out of
+    // user-visible copy, and this page opens to regular users when
+    // the feature flag switches on.
+    expect(page).not.toContain("Lenco");
     expect(page).toContain("sandbox testing");
   });
 });

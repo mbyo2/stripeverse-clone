@@ -57,7 +57,7 @@ export const usePaymentPlans = () => {
       const nextNumber = (plan.installments_paid || 0) + 1;
       if (nextNumber > plan.installments_total) throw new Error('All installments already paid');
 
-      const { error: payError } = await supabase
+      const { error: payError } = await (supabase as any) // plan tables missing from generated types.ts
         .from('plan_installment_payments')
         .insert({
           plan_id: plan.id,
@@ -74,7 +74,7 @@ export const usePaymentPlans = () => {
       const done = nextNumber >= plan.installments_total;
       const nextDate = advanceDateByFrequency(plan.next_payment_date || new Date().toISOString(), plan.frequency || 'monthly');
 
-      const { error: planError } = await supabase
+      const { error: planError } = await (supabase as any)
         .from('merchant_payment_plans')
         .update({
           installments_paid: nextNumber,
@@ -97,13 +97,13 @@ export const usePaymentPlans = () => {
   const paymentHistory = useQuery({
     queryKey: ['plan-payments', user?.id],
     queryFn: async () => {
-      const { data: planRows } = await supabase
+      const { data: planRows } = await (supabase as any)
         .from('merchant_payment_plans')
         .select('id')
         .eq('merchant_id', user!.id);
       const planIds = (planRows || []).map((p: any) => p.id);
       if (planIds.length === 0) return [];
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('plan_installment_payments')
         .select('*, merchant_payment_plans!inner(customer_name, customer_email, description)')
         .in('plan_id', planIds)

@@ -69,7 +69,7 @@ export function ApiKeyManager() {
   const loadKeys = useCallback(async () => {
     if (!user) return;
     setIsLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any) // api_keys missing from generated types.ts
       .from("api_keys")
       .select("id, name, key_prefix, is_active, created_at, scopes, rotation_grace_until")
       .order("created_at", { ascending: false });

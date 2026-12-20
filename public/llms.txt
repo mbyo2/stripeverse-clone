@@ -12,16 +12,16 @@
 
 - Individuals anywhere in the world who want a Bitcoin wallet to hold, send and receive Bitcoin.
 - People who prefer self-custody: the self-custody wallet keeps the seed phrase with the user.
-- Merchants and businesses that want to accept Bitcoin payments, including merchants in Zambia collecting local mobile money payments.
+- Merchants and businesses that want to accept Bitcoin payments. Merchants in Zambia can also collect mobile money through their own connected mobile-money gateway account (sandbox testing today; production collection is not live yet).
 
 ## Key features
 
 - Bitcoin wallet (main product): custodial and self-custody options, on-chain and Lightning Network sending and receiving, QR-code payments.
-- P2P marketplace: a peer-to-peer marketplace for buying and selling Bitcoin (Bitcoin only).
+- P2P marketplace (Zambia only): a peer-to-peer marketplace for buying and selling Bitcoin, priced in Zambian kwacha and paid by Zambian mobile money or bank transfer.
 - Bitcoin payment links: share a link to request or receive a payment.
 - Bitcoin POS: point-of-sale acceptance of Bitcoin for in-person merchants.
-- PayPal: send and receive payments via PayPal through the platform.
-- Mobile money collections: merchants in Zambia can collect mobile money payments (via Lenco).
+- PayPal: receive payments and add US dollars via PayPal (where PayPal operates). PayPal withdrawals are not live yet.
+- Mobile money collections (Zambia only): merchants collect through their own connected mobile-money gateway account; this is in sandbox testing today and production collection is not live yet. Direct mobile-money deposits and withdrawals are also not live yet.
 - Virtual cards: coming soon.
 - Developer tools: an API, SDKs and ready-made connectors (including WooCommerce, Odoo and Magento) for accepting payments in other products and stores.
 
@@ -36,6 +36,8 @@
 - FAQ: https://bmaglasspay.online/faq
 - Blog: https://bmaglasspay.online/blog
 - Contact: https://bmaglasspay.online/contact
+- Compliance: https://bmaglasspay.online/compliance
+- Transparency: https://bmaglasspay.online/transparency
 - Privacy Policy: https://bmaglasspay.online/privacy-policy
 - Terms of Service: https://bmaglasspay.online/terms-of-service
 
@@ -48,3 +50,4 @@
 - Headquarters: Lusaka, Zambia
 - Service area: Worldwide
 - Main product: Bitcoin wallet (custodial and self-custody)
+- Regulatory status: Bank of Zambia authorisation is pending; BMaGlass Pay does not hold a Bank of Zambia licence or any other financial-services licence today. Balances are not bank deposits and are not insured.

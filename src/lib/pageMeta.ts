@@ -41,9 +41,14 @@ export const PUBLIC_PAGE_META: Record<string, PageMeta> = {
       "Live Bitcoin and crypto prices, price charts, a watchlist and price alerts — free for everyone, everywhere, from BMaGlass Pay, the global Bitcoin wallet and payments platform.",
   },
   "/business": {
-    title: "BMaGlass Pay for Business — Accept Bitcoin & Mobile Money Payments",
+    title: "BMaGlass Pay for Business — Accept Bitcoin Payments",
     description:
-      "Businesses and merchants use BMaGlass Pay to accept Bitcoin payments, share payment links, use Bitcoin POS, and collect mobile money payments in Zambia — with a Bitcoin wallet at the centre.",
+      "Businesses and merchants use BMaGlass Pay to accept Bitcoin payments, share payment links and use Bitcoin POS, with a Bitcoin wallet at the centre. Mobile-money collection in Zambia runs through a merchant's own connected gateway account and is in sandbox testing today.",
+  },
+  "/compliance": {
+    title: "Compliance — BMaGlass Pay",
+    description:
+      "BMaGlass Pay's regulatory status stated plainly: Bank of Zambia authorisation is pending, no licence is held today, balances are not insured deposits, and features that depend on approvals stay honestly disabled until they are real.",
   },
   "/developers": {
     title: "Developers — BMaGlass Pay API, SDKs & Connectors",

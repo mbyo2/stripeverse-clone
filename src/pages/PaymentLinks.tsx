@@ -184,6 +184,7 @@ const PaymentLinks = () => {
                 </div>
                 {fixedAmount && <div><Label>Amount (ZMW)</Label><Input type="number" value={form.amount} onChange={e => setForm(p => ({ ...p, amount: e.target.value }))} /></div>}
                 <FeePayerChoice amount={fixedAmount ? Number(form.amount) || 0 : 0} rate={platformFeeRate} value={feePayer} onChange={setFeePayer} fmtFee={fmtFee} />
+                <p className="text-xs text-muted-foreground">Payments made through PayPal instead carry a 1% BMaGlass platform fee (PayPal's own processing fee also applies and is charged by PayPal). Who pays it follows the choice above.</p>
                 <p className="text-xs text-muted-foreground">This starts from your account default. Change the default for new links any time in Settings → Payment.</p>
                 <div><Label>Max Payments (optional)</Label><Input type="number" value={form.max_payments} onChange={e => setForm(p => ({ ...p, max_payments: e.target.value }))} placeholder="Unlimited" /></div>
                 <div>
@@ -218,6 +219,7 @@ const PaymentLinks = () => {
                 </div>
                 {editFixedAmount && <div><Label>Amount (ZMW)</Label><Input type="number" value={editForm.amount} onChange={e => setEditForm(p => ({ ...p, amount: e.target.value }))} /></div>}
                 <FeePayerChoice amount={editFixedAmount ? Number(editForm.amount) || 0 : 0} rate={platformFeeRate} value={editFeePayer} onChange={setEditFeePayer} fmtFee={fmtFee} />
+                <p className="text-xs text-muted-foreground">Payments made through PayPal instead carry a 1% BMaGlass platform fee (PayPal's own processing fee also applies and is charged by PayPal). Who pays it follows the choice above.</p>
                 <div><Label>Max Payments (optional)</Label><Input type="number" value={editForm.max_payments} onChange={e => setEditForm(p => ({ ...p, max_payments: e.target.value }))} placeholder="Unlimited" /></div>
                 <div>
                   <Label>Settles Into</Label>

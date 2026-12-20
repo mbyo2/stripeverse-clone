@@ -109,7 +109,7 @@ const API = () => {
   const loadKeys = useCallback(async () => {
     if (!user) return;
     setLoadingKeys(true);
-    const { data, error } = await supabase
+    const { data, error } = await (supabase as any) // api_keys missing from generated types.ts
       .from("api_keys")
       .select("id, name, key_prefix, is_active, last_used_at, expires_at, created_at")
       .order("created_at", { ascending: false });
@@ -124,8 +124,8 @@ const API = () => {
   const loadWebhooks = useCallback(async () => {
     if (!user) return;
     setLoadingWebhooks(true);
-    const { data, error } = await supabase
-      .from("developer_webhooks" as any)
+    const { data, error } = await (supabase as any)
+      .from("developer_webhooks")
       .select("id, url, events, is_active, created_at")
       .order("created_at", { ascending: false });
     if (error) {
@@ -133,8 +133,8 @@ const API = () => {
     } else {
       setWebhooks(data || []);
     }
-    const { data: del } = await supabase
-      .from("developer_webhook_deliveries" as any)
+    const { data: del } = await (supabase as any)
+      .from("developer_webhook_deliveries")
       .select("id, event_type, webhook_url, status, response_status, error_message, created_at")
       .order("created_at", { ascending: false })
       .limit(50);

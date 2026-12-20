@@ -145,7 +145,7 @@ describe("checkout / receipts / POS show no business name", () => {
   const files = [
     "src/pages/Checkout.tsx",
     "src/pages/BitcoinPos.tsx",
-    "src/pages/PaymentSuccess.tsx",
+    // PaymentSuccess.tsx removed 2026-12-20 (unconditional fake-success page).
     "src/utils/posStatement.ts",
   ];
   for (const f of files) {

@@ -11,7 +11,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import FeatureRouteGate from '@/components/FeatureRouteGate';
 import { fetchMyReceivingAccounts } from '@/services/receivingAccountsService';
 import { supabase } from '@/integrations/supabase/client';
-import type { Role } from '@/contexts/RoleContext';
+import { useRoles, type Role } from '@/contexts/RoleContext';
 import BusinessRouteGuard from '@/components/business/BusinessRouteGuard';
 import PageTransition from '@/components/PageTransition';
 import ScrollManager from '@/components/ScrollManager';
@@ -39,6 +39,7 @@ const Transfer = lazy(() => import('@/pages/Transfer'));
 const SendMoney = lazy(() => import('@/pages/SendMoney'));
 const Business = lazy(() => import('@/pages/Business'));
 const Compliance = lazy(() => import('@/pages/Compliance'));
+const PublicCompliance = lazy(() => import('@/pages/PublicCompliance'));
 const FeedbackDashboard = lazy(() => import('@/pages/FeedbackDashboard'));
 const Feedback = lazy(() => import('@/pages/Feedback'));
 const Help = lazy(() => import('@/pages/Help'));
@@ -58,8 +59,6 @@ const BitcoinWallet = lazy(() => import('@/pages/BitcoinWallet'));
 const SelfCustodyWallet = lazy(() => import('@/pages/SelfCustodyWallet'));
 const PaymentProcessor = lazy(() => import('@/pages/PaymentProcessor'));
 const PaymentServices = lazy(() => import('@/pages/PaymentServices'));
-const PaymentSuccess = lazy(() => import('@/pages/PaymentSuccess'));
-const PaymentFailed = lazy(() => import('@/pages/PaymentFailed'));
 const Disputes = lazy(() => import('@/pages/Disputes'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const SecuritySettings = lazy(() => import('@/pages/SecuritySettings'));
@@ -205,6 +204,23 @@ const RoleGuardedPage = ({ children, roles }: { children: React.ReactNode; roles
   <ProtectedRoute requiredRoles={roles}><PageTransition>{children}</PageTransition></ProtectedRoute>
 );
 
+// /compliance is two surfaces at one URL (world-release fix
+// 2026-12-20): the public compliance page the landing CTA and footer
+// promise (guests and regular users — no login wall on the Bank of
+// Zambia disclosure), and the admin/business console those roles
+// already link to. While a stored session/roles resolve, hold the
+// route skeleton so neither surface flashes the wrong one.
+const ComplianceRoute = () => {
+  const { user, isAuthReady } = useAuth();
+  const { roles, isLoading: rolesLoading } = useRoles();
+  if (!isAuthReady || (user && rolesLoading)) return <RouteFallback />;
+  const consoleRoles: Role[] = ['admin', 'super_admin', 'business'];
+  if (user && roles.some((r) => consoleRoles.includes(r))) {
+    return <PageTransition><Compliance /></PageTransition>;
+  }
+  return <PageTransition><PublicCompliance /></PageTransition>;
+};
+
 const AnimatedRoutes = () => {
   const location = useLocation();
 
@@ -259,8 +275,13 @@ const AnimatedRoutes = () => {
         <Route path="/invoice/:code" element={<PageTransition><InvoiceCheckout /></PageTransition>} />
         <Route path="/request/:code" element={<PageTransition><RequestCheckout /></PageTransition>} />
         <Route path="/sdk-docs" element={<PageTransition><SdkDocs /></PageTransition>} />
-        <Route path="/payment-success" element={<PageTransition><PaymentSuccess /></PageTransition>} />
-        <Route path="/payment-failed" element={<PageTransition><PaymentFailed /></PageTransition>} />
+        {/* /payment-success and /payment-failed were removed
+            (world-release fix 2026-12-20): they rendered an
+            unconditional "Payment Successful!" to anyone who visited
+            the URL — screenshot-able fake proof of payment, linked
+            from nowhere. Real payment outcomes render inside the
+            checkout flows that verified them. Old URLs fall through
+            to NotFound. */}
         
         {/* Protected routes */}
         <Route path="/dashboard" element={<ProtectedPage><Dashboard /></ProtectedPage>} />
@@ -314,7 +335,7 @@ const AnimatedRoutes = () => {
         <Route path="/card/:id/fund" element={<ProtectedPage><FeatureRouteGate feature="virtualCards" dataCheck={ownsVirtualCard}><VirtualCardFund /></FeatureRouteGate></ProtectedPage>} />
         <Route path="/transfer" element={<ProtectedRoute requiredFeature="transfers"><PageTransition><Transfer /></PageTransition></ProtectedRoute>} />
         <Route path="/send-money" element={<ProtectedPage><SendMoney /></ProtectedPage>} />
-        <Route path="/compliance" element={<RoleGuardedPage roles={['admin','super_admin','business']}><Compliance /></RoleGuardedPage>} />
+        <Route path="/compliance" element={<ComplianceRoute />} />
         <Route path="/feedback-dashboard" element={<RoleGuardedPage roles={ADMIN_ROLES}><FeedbackDashboard /></RoleGuardedPage>} />
         <Route path="/feedback" element={<ProtectedPage><Feedback /></ProtectedPage>} />
         <Route path="/rewards" element={<ProtectedPage><Rewards /></ProtectedPage>} />

@@ -96,7 +96,7 @@ export const useApproveRefund = () => {
       if (error) throw new Error(await resolveEdgeFunctionError(error, 'Refund transfer failed'));
       if (data?.error) throw new Error(data.error);
 
-      const { error: updateErr } = await supabase
+      const { error: updateErr } = await (supabase as any) // refund cols missing from generated types.ts
         .from('refunds')
         .update({
           status: 'completed',
@@ -123,7 +123,7 @@ export const useRejectRefund = () => {
   return useMutation({
     mutationFn: async (refundId: string) => {
       if (!user) throw new Error('Not signed in');
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('refunds')
         .update({ status: 'rejected', rejected_at: new Date().toISOString(), approved_by: user.id })
         .eq('id', refundId)
