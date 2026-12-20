@@ -70,7 +70,7 @@ describe("developer-api contract", () => {
     expect(JSON.stringify(spec)).toContain("payment_link.paid");
   });
 
-  it("public/openapi.json is the complete served contract (21 path templates)", () => {
+  it("public/openapi.json is the complete served contract (28 path templates)", () => {
     // This replaces the old sdk-copy byte-identity pin: the second copy
     // moved to the bmaglasspay-connectors repo, so the guard now pins
     // the served copy itself — complete and self-contained.
@@ -94,6 +94,13 @@ describe("developer-api contract", () => {
       "/payment-links/{id}/attempts",
       "/payment-links/{id}/simulate-payment",
       "/settings",
+      "/stablecoins",
+      "/stablecoins/convert",
+      "/stablecoins/convert/quote",
+      "/stablecoins/deposit-address",
+      "/stablecoins/deposits",
+      "/stablecoins/withdrawals",
+      "/stablecoins/withdrawals/{id}/cancel",
       "/transactions",
       "/transfers",
       "/wallets",

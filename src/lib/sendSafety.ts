@@ -175,7 +175,7 @@ export function fiatAmountToCents(amount: string): number | null {
  * spent on BSC (same 0x format, different network, funds at risk).
  * EVM addresses lowercase (case is checksum only); Tron base58 is
  * case-sensitive. Mirrors usdt-core.ts and the SQL trigger in
- * migration 20261294 exactly — all three must agree byte for byte.
+ * migration 20261296 exactly — all three must agree byte for byte.
  */
 export function usdtSafetyDestination(chainId: string, address: string): string {
   const a = address.trim();

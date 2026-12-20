@@ -1,4 +1,4 @@
--- 20261294 — USDT withdraw/security/QA hardening (stablecoin stream C,
+-- 20261296 — USDT withdraw/security/QA hardening (stablecoin stream C,
 -- 2026-12-20). Audit of 20261284 (custodial USDT) + 20261292 (send
 -- safety all rails) found, and this migration fixes:
 --
@@ -362,32 +362,43 @@ BEGIN
 END $$;
 
 -- ── 6. Record deposit: verify assignment/amount, conflict raises ─
+-- Integration note: stream A (20261294) widened this RPC with
+-- p_block_hash + p_asset and normalized tx hashes; stream C's caller
+-- validation is ported INTO that signature here (no old-signature
+-- overload may survive). Confirmation floors are stream A's raised
+-- values (Base 150 / Polygon 128 / Arbitrum 400).
 CREATE OR REPLACE FUNCTION public.usdt_record_deposit(
   p_user_id uuid, p_chain text, p_address text, p_tx_hash text,
   p_log_index integer, p_from_address text, p_amount_base_units numeric,
   p_amount_micro bigint, p_confirmations integer,
-  p_required_confirmations integer, p_block_number bigint)
+  p_required_confirmations integer, p_block_number bigint,
+  p_block_hash text DEFAULT NULL, p_asset text DEFAULT 'USDT')
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_row public.usdt_deposits%ROWTYPE;
   v_expected_micro bigint;
+  v_tx text := CASE WHEN p_chain = 'tron'
+    THEN lower(regexp_replace(btrim(coalesce(p_tx_hash,'')), '^0x', ''))
+    ELSE '0x' || lower(regexp_replace(btrim(coalesce(p_tx_hash,'')), '^0x', '')) END;
 BEGIN
   IF p_chain NOT IN ('ethereum','base','polygon','arbitrum','bsc','tron') THEN
     RAISE EXCEPTION 'unknown usdt chain %', p_chain;
   END IF;
-  IF (p_chain = 'tron' AND btrim(coalesce(p_tx_hash, '')) !~ '^[0-9a-fA-F]{64}$')
-     OR (p_chain <> 'tron' AND btrim(coalesce(p_tx_hash, '')) !~ '^0x[0-9a-fA-F]{64}$') THEN
+  IF COALESCE(p_asset, 'USDT') <> 'USDT' THEN
+    RAISE EXCEPTION 'only USDT deposits are recordable, got %', p_asset;
+  END IF;
+  IF (p_chain = 'tron' AND v_tx !~ '^[0-9a-f]{64}$')
+     OR (p_chain <> 'tron' AND v_tx !~ '^0x[0-9a-f]{64}$') THEN
     RAISE EXCEPTION 'invalid usdt deposit tx hash for chain %', p_chain;
   END IF;
-  IF p_required_confirmations < CASE p_chain
-       WHEN 'ethereum' THEN 12 WHEN 'base' THEN 20 WHEN 'polygon' THEN 64
-       WHEN 'arbitrum' THEN 20 WHEN 'bsc' THEN 15 WHEN 'tron' THEN 19 END THEN
+  IF COALESCE(p_required_confirmations, 0) < CASE p_chain
+       WHEN 'ethereum' THEN 12 WHEN 'base' THEN 150 WHEN 'polygon' THEN 128
+       WHEN 'arbitrum' THEN 400 WHEN 'bsc' THEN 15 WHEN 'tron' THEN 19 END THEN
     RAISE EXCEPTION 'usdt deposit required confirmations below chain minimum';
   END IF;
   IF p_amount_base_units IS NULL OR p_amount_base_units <= 0
      OR p_amount_base_units <> floor(p_amount_base_units)
-     OR p_amount_micro IS NULL OR p_amount_micro < 0
-     OR coalesce(p_required_confirmations, 0) <= 0 THEN
+     OR p_amount_micro IS NULL OR p_amount_micro < 0 THEN
     RAISE EXCEPTION 'invalid usdt deposit amount or confirmations';
   END IF;
   -- BSC USDT is 18dp, every other chain 6dp (usdt-core registry).
@@ -403,32 +414,32 @@ BEGIN
     RAISE EXCEPTION 'usdt deposit address is not assigned to this user on this chain';
   END IF;
 
-  SELECT * INTO v_row FROM public.usdt_deposits d
-  WHERE d.chain = p_chain AND d.tx_hash = p_tx_hash
-    AND d.log_index = COALESCE(p_log_index, 0)
-  FOR UPDATE;
-  IF FOUND THEN
-    IF v_row.user_id <> p_user_id
-       OR v_row.amount_micro <> p_amount_micro
-       OR lower(v_row.address) <> lower(btrim(p_address)) THEN
-      RAISE EXCEPTION 'usdt deposit replay conflicts with the recorded deposit';
-    END IF;
-    UPDATE public.usdt_deposits SET
-      confirmations = GREATEST(confirmations, GREATEST(COALESCE(p_confirmations, 0), 0)),
-      block_number = COALESCE(p_block_number, block_number),
-      updated_at = now()
-    WHERE id = v_row.id
-    RETURNING * INTO v_row;
-  ELSE
-    INSERT INTO public.usdt_deposits (
-      user_id, chain, address, tx_hash, log_index, from_address,
-      amount_base_units, amount_micro, confirmations,
-      required_confirmations, block_number)
-    VALUES (p_user_id, p_chain, p_address, p_tx_hash, COALESCE(p_log_index, 0),
-      p_from_address, p_amount_base_units, p_amount_micro,
-      GREATEST(COALESCE(p_confirmations, 0), 0), p_required_confirmations,
-      p_block_number)
-    RETURNING * INTO v_row;
+  INSERT INTO public.usdt_deposits (
+    user_id, chain, asset, address, tx_hash, log_index, from_address,
+    amount_base_units, amount_micro, confirmations,
+    required_confirmations, block_number, block_hash)
+  VALUES (p_user_id, p_chain, 'USDT', p_address, v_tx,
+    COALESCE(p_log_index, 0), p_from_address, p_amount_base_units,
+    p_amount_micro, GREATEST(COALESCE(p_confirmations, 0), 0),
+    p_required_confirmations, p_block_number, lower(p_block_hash))
+  ON CONFLICT (chain, asset, tx_hash, log_index) DO UPDATE SET
+    confirmations = GREATEST(public.usdt_deposits.confirmations,
+                             EXCLUDED.confirmations),
+    required_confirmations = GREATEST(
+      public.usdt_deposits.required_confirmations,
+      EXCLUDED.required_confirmations),
+    block_number = COALESCE(EXCLUDED.block_number,
+                            public.usdt_deposits.block_number),
+    block_hash = COALESCE(EXCLUDED.block_hash,
+                          public.usdt_deposits.block_hash),
+    status = CASE WHEN public.usdt_deposits.status = 'reorged'
+      THEN 'detected' ELSE public.usdt_deposits.status END,
+    updated_at = now()
+  RETURNING * INTO v_row;
+  IF v_row.user_id <> p_user_id
+     OR v_row.amount_micro <> p_amount_micro
+     OR lower(v_row.address) <> lower(btrim(p_address)) THEN
+    RAISE EXCEPTION 'usdt deposit replay conflicts with the recorded deposit';
   END IF;
   RETURN jsonb_build_object('id', v_row.id, 'status', v_row.status,
     'confirmations', v_row.confirmations,
@@ -475,9 +486,9 @@ REVOKE EXECUTE ON FUNCTION public.usdt_admin_withdrawal(uuid, uuid, text, text, 
   FROM anon, authenticated, PUBLIC;
 GRANT EXECUTE ON FUNCTION public.usdt_admin_withdrawal(uuid, uuid, text, text, text)
   TO service_role;
-REVOKE EXECUTE ON FUNCTION public.usdt_record_deposit(uuid, text, text, text, integer, text, numeric, bigint, integer, integer, bigint)
+REVOKE EXECUTE ON FUNCTION public.usdt_record_deposit(uuid, text, text, text, integer, text, numeric, bigint, integer, integer, bigint, text, text)
   FROM anon, authenticated, PUBLIC;
-GRANT EXECUTE ON FUNCTION public.usdt_record_deposit(uuid, text, text, text, integer, text, numeric, bigint, integer, integer, bigint)
+GRANT EXECUTE ON FUNCTION public.usdt_record_deposit(uuid, text, text, text, integer, text, numeric, bigint, integer, integer, bigint, text, text)
   TO service_role;
 REVOKE EXECUTE ON FUNCTION public.usdt_update_config(jsonb)
   FROM anon, authenticated, PUBLIC;

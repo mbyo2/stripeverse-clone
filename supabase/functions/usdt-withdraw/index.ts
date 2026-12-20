@@ -17,6 +17,7 @@ import {
   assertAccountNotFrozen,
 } from "../_shared/account-freeze.ts";
 import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
+import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
 import {
   classifyDestination,
   formatMicroUsdt,
@@ -140,6 +141,13 @@ serve(async (req) => {
         p_idempotency_key: body.idempotency_key,
       });
       if (error) throwRpcError(error, "Withdrawal could not be queued.");
+      if (data?.id && !data.idempotent_replay) {
+        await dispatchStablecoinEvent(admin, user.id, "stablecoin.withdrawal.queued", {
+          withdrawal_id: data.id, chain: chain.id, to_address: toAddress,
+          amount_micro: Number(data.amount_micro), fee_micro: Number(data.fee_micro),
+          status: data.status, pool_covered: !!data.pool_covered, source: "app",
+        }, data.id);
+      }
       return json({
         ...data,
         message: data?.status === "queued_pool"

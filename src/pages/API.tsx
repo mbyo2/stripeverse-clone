@@ -57,6 +57,11 @@ const AVAILABLE_EVENTS = [
   "invoice.created",
   "invoice.paid",
   "mobile_money.collection.completed",
+  "stablecoin.deposit.credited",
+  "stablecoin.withdrawal.queued",
+  "stablecoin.withdrawal.confirmed",
+  "stablecoin.withdrawal.failed",
+  "stablecoin.convert.completed",
   "webhook.test",
 ];
 
@@ -75,7 +80,16 @@ const AVAILABLE_SCOPES = [
   "webhooks:write",
   "mobile_money:create",
   "mobile_money:read",
+  "stablecoins:read",
+  "stablecoins:deposit",
+  "stablecoins:convert",
+  "stablecoins:withdraw",
 ];
+
+// Money-moving scopes are never pre-checked: minting one must be a
+// deliberate tick (same rule as the server default set).
+const MONEY_SCOPES = ["transfers:write", "stablecoins:convert", "stablecoins:withdraw"];
+const DEFAULT_GEN_SCOPES = AVAILABLE_SCOPES.filter((sc) => !MONEY_SCOPES.includes(sc));
 
 const API = () => {
   const { user } = useAuth();
@@ -88,7 +102,7 @@ const API = () => {
   const [genOpen, setGenOpen] = useState(false);
   const [genName, setGenName] = useState("");
   const [genType, setGenType] = useState<"live" | "test">("live");
-  const [genScopes, setGenScopes] = useState<string[]>(AVAILABLE_SCOPES);
+  const [genScopes, setGenScopes] = useState<string[]>(DEFAULT_GEN_SCOPES);
   const [genLoading, setGenLoading] = useState(false);
   // Full key shown exactly once
   const [freshKey, setFreshKey] = useState<string | null>(null);
@@ -575,7 +589,7 @@ const API = () => {
                     <SelectItem value="test">Sandbox</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground mt-1">Sandbox keys create sandbox objects and settle them through simulation; real-money transfers stay production-only, whatever scopes are selected.</p>
+                <p className="text-xs text-muted-foreground mt-1">Sandbox keys create sandbox objects and settle them through simulation; real-money transfers and stablecoin moves stay production-only, whatever scopes are selected. Money scopes (transfers:write, stablecoins:convert, stablecoins:withdraw) are off by default — tick them only for a key that must move money.</p>
               </div>
               <div>
                 <Label>Scopes</Label>

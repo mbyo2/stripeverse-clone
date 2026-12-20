@@ -768,7 +768,7 @@ export function classifyDestination(
  * never be spent on another (all EVM chains share the address
  * format). EVM addresses are lowercased (case is checksum only);
  * Tron base58 is case-sensitive and preserved. Must match the SQL
- * trigger in migration 20261294 and src/lib/sendSafety.ts exactly.
+ * trigger in migration 20261296 and src/lib/sendSafety.ts exactly.
  */
 export function usdtSafetyDestination(chainId: string, address: string): string {
   const a = (address ?? "").trim();

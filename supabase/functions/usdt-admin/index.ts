@@ -9,6 +9,7 @@
 // POST { action: "withdrawal", withdrawal_id, transition:
 //        approve|reject|broadcast|confirm|fail, tx_hash?, note? }
 // POST { action: "set_hot_wallet", chain, address }
+// POST { action: "set_cold_wallet", chain, address }
 // POST { action: "set_fee", chain, fee_micro }
 // POST { action: "update_config", patch: {...} }
 // POST { action: "refresh_pools" }               trigger watcher scan
@@ -19,6 +20,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { requireAdmin, requireSuperAdmin } from "../_shared/auth.ts";
 import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
+import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
+import { gasStatus, proofOfReserves } from "../_shared/stablecoin-api.ts";
 import {
   baseUnitsToMicro,
   isValidDestination,
@@ -40,6 +43,7 @@ const CRAFTED = [
   "Cannot enable convert: the observed USDT pool is empty.",
   "Unknown network.",
   "That hot wallet address is not valid for this network.",
+  "That cold wallet address is not valid for this network.",
   "Unknown action.",
   "withdrawal_id and transition required",
   "Cannot confirm: the broadcast transaction could not be verified on-chain yet. Check the tx hash and retry.",
@@ -64,8 +68,39 @@ serve(async (req) => {
       if (action === "overview") {
         const { data, error } = await admin.rpc("usdt_pool_overview");
         if (error) throwRpcError(error, "Could not load pool overview.");
+        const pools = (data?.pools ?? []) as Array<Record<string, unknown>>;
+        const num = (v: unknown) => (v == null ? null : Number(v));
+        const por = proofOfReserves({
+          pools: pools.map((pool) => ({
+            chain: String(pool.chain),
+            // A pool never observed (observed_at null) is unknown,
+            // not a zero balance — coverage stays null until the
+            // watcher has actually seen every chain.
+            observedMicro: pool.observed_at ? num(pool.observed_balance_micro) : null,
+            hotMicro: num(pool.hot_balance_micro),
+            unsweptMicro: num(pool.unswept_balance_micro),
+            coldMicro: num(pool.cold_balance_micro),
+            coldAddress: (pool.cold_wallet_address as string) ?? null,
+            hotAddress: (pool.hot_wallet_address as string) ?? null,
+            observedAt: (pool.observed_at as string) ?? null,
+            gasNative: num(pool.gas_balance_native),
+            gasObservedAt: (pool.gas_observed_at as string) ?? null,
+          })),
+          liabilitiesMicro: Number(data?.total_liabilities_micro ?? 0),
+          reservedMicro: Number(data?.total_reserved_micro ?? 0),
+          nowMs: Date.now(),
+        });
         return json({
           ...data,
+          pools: pools.map((pool) => ({
+            ...pool,
+            gas_status: gasStatus(
+              String(pool.chain),
+              num(pool.gas_balance_native),
+              !!pool.hot_wallet_address,
+            ),
+          })),
+          proof_of_reserves: por,
           configured: {
             evm_xpub: evmXpubConfigured(),
             tron_xpub: tronXpubConfigured(),
@@ -152,6 +187,25 @@ serve(async (req) => {
         p_note: body.note ?? null,
       });
       if (error) throwRpcError(error, "Withdrawal transition failed.");
+      if (data?.status === "confirmed" || data?.status === "failed" || data?.status === "rejected") {
+        const { data: row } = await admin.from("usdt_withdrawals")
+          .select("id, user_id, chain, to_address, amount_micro, fee_micro, tx_hash")
+          .eq("id", body.withdrawal_id).maybeSingle();
+        if (row) {
+          await dispatchStablecoinEvent(
+            admin, row.user_id,
+            data.status === "confirmed"
+              ? "stablecoin.withdrawal.confirmed"
+              : "stablecoin.withdrawal.failed",
+            {
+              withdrawal_id: row.id, chain: row.chain, to_address: row.to_address,
+              amount_micro: Number(row.amount_micro), fee_micro: Number(row.fee_micro),
+              status: data.status, tx_hash: row.tx_hash ?? null,
+            },
+            row.id,
+          );
+        }
+      }
       return json(data);
     }
 
@@ -162,6 +216,7 @@ serve(async (req) => {
       if (!isValidDestination(chain, address)) {
         throw new Error(
           "That hot wallet address is not valid for this network.",
+  "That cold wallet address is not valid for this network.",
         );
       }
       const { data: pool } = await admin
@@ -176,6 +231,34 @@ serve(async (req) => {
         p_source: "admin-set-hot-wallet",
       });
       if (error) throwRpcError(error, "Could not set hot wallet.");
+      return json(data);
+    }
+
+    if (action === "set_cold_wallet") {
+      const chain = usdtChain(String(body?.chain ?? ""));
+      if (!chain) throw new Error("Unknown network.");
+      const address = String(body?.address ?? "").trim();
+      if (!isValidDestination(chain, address)) {
+        throw new Error("That cold wallet address is not valid for this network.");
+      }
+      const { data: pool } = await admin
+        .from("usdt_pools")
+        .select("hot_wallet_address, observed_balance_micro, hot_balance_micro, unswept_balance_micro, gas_balance_native")
+        .eq("chain", chain.id)
+        .maybeSingle();
+      const { data, error } = await admin.rpc("usdt_set_pool_observation_v2", {
+        p_chain: chain.id,
+        p_hot_wallet_address: pool?.hot_wallet_address ?? null,
+        p_cold_wallet_address: address,
+        p_observed_balance_micro: pool?.observed_balance_micro ?? 0,
+        p_hot_balance_micro: pool?.hot_balance_micro ?? null,
+        p_unswept_balance_micro: pool?.unswept_balance_micro ?? null,
+        // Cold balance is unknown until the watcher observes it.
+        p_cold_balance_micro: null,
+        p_gas_balance_native: pool?.gas_balance_native ?? null,
+        p_source: "admin-set-cold-wallet",
+      });
+      if (error) throwRpcError(error, "Could not set cold wallet.");
       return json(data);
     }
 

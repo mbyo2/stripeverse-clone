@@ -19,7 +19,14 @@ interface PoolRow {
   chain: string;
   family: string;
   hot_wallet_address: string | null;
+  cold_wallet_address: string | null;
   observed_balance_micro: number;
+  hot_balance_micro: number | null;
+  unswept_balance_micro: number | null;
+  cold_balance_micro: number | null;
+  gas_balance_native: number | null;
+  gas_observed_at: string | null;
+  gas_status?: string;
   observed_at: string | null;
   withdraw_fee_micro: number;
   available_micro: number;
@@ -42,7 +49,22 @@ interface Overview {
   total_pool_micro: number;
   account_count: number;
   configured: { evm_xpub: boolean; tron_xpub: boolean };
+  proof_of_reserves?: {
+    coverageBps: number | null;
+    shortfallMicro: number;
+    complete: boolean;
+    hotMicro: number | null;
+    unsweptMicro: number | null;
+    coldMicro: number | null;
+    hotShareBps: number | null;
+    staleChains: string[];
+  };
 }
+
+const fmtMicroOrUnknown = (v: number | null | undefined) =>
+  v == null ? "not observed" : `${formatMicro(v)} USDT`;
+const fmtBps = (v: number | null | undefined) =>
+  v == null ? "unknown" : `${(v / 100).toFixed(2)}%`;
 
 interface QueueRow {
   id: string;
@@ -83,6 +105,7 @@ export default function UsdtPoolPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [txHashes, setTxHashes] = useState<Record<string, string>>({});
   const [hotWallets, setHotWallets] = useState<Record<string, string>>({});
+  const [coldWallets, setColdWallets] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -147,9 +170,11 @@ export default function UsdtPoolPanel() {
         </Badge>
       </div>
       <p className="text-sm text-muted-foreground mb-4">
-        Dollar-balance backing: observed on-chain pool (hot wallet +
-        unswept deposit addresses) against user liabilities. Withdrawal
-        approval and config changes are super-admin only.
+        Dollar-balance backing: observed on-chain pool (hot + cold +
+        unswept deposit addresses) against user liabilities, with
+        hot-wallet gas readiness. Unobserved values say so — they are
+        never shown as zero. Withdrawal approval and config changes
+        are super-admin only.
       </p>
       {error && (
         <Card><CardContent className="py-6 text-sm text-muted-foreground">
@@ -188,9 +213,25 @@ export default function UsdtPoolPanel() {
                   {formatMicro(overview.total_pool_micro)} USDT
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {overview.total_pool_micro >= overview.total_liabilities_micro
-                    ? "Fully backed"
-                    : `Shortfall ${formatMicro(overview.total_liabilities_micro - overview.total_pool_micro)} USDT — fund the hot wallets`}
+                  Proof of reserves: coverage{" "}
+                  {fmtBps(overview.proof_of_reserves?.coverageBps)}
+                  {overview.proof_of_reserves && !overview.proof_of_reserves.complete
+                    ? " (incomplete — not every chain observed yet)"
+                    : ""}
+                  {overview.proof_of_reserves &&
+                  overview.proof_of_reserves.shortfallMicro > 0
+                    ? ` · shortfall ${formatMicro(overview.proof_of_reserves.shortfallMicro)} USDT — fund the hot wallets`
+                    : ""}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Hot {fmtMicroOrUnknown(overview.proof_of_reserves?.hotMicro)} (
+                  {fmtBps(overview.proof_of_reserves?.hotShareBps)} of pool) ·
+                  cold {fmtMicroOrUnknown(overview.proof_of_reserves?.coldMicro)} ·
+                  unswept {fmtMicroOrUnknown(overview.proof_of_reserves?.unsweptMicro)}
+                  {overview.proof_of_reserves &&
+                  overview.proof_of_reserves.staleChains.length > 0
+                    ? ` · stale observations: ${overview.proof_of_reserves.staleChains.join(", ")}`
+                    : ""}
                 </p>
               </CardContent>
             </Card>
@@ -251,8 +292,22 @@ export default function UsdtPoolPanel() {
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground break-all">
-                    Hot wallet: {pool.hot_wallet_address ?? "not set"} ·
-                    withdraw fee {formatMicro(pool.withdraw_fee_micro)} USDT ·
+                    Hot wallet: {pool.hot_wallet_address ?? "not set"} (
+                    {fmtMicroOrUnknown(pool.hot_balance_micro)}) · cold:{" "}
+                    {pool.cold_wallet_address ?? "not set"} (
+                    {fmtMicroOrUnknown(pool.cold_balance_micro)}) · unswept{" "}
+                    {fmtMicroOrUnknown(pool.unswept_balance_micro)}
+                  </p>
+                  <p className="text-xs text-muted-foreground break-all">
+                    Gas:{" "}
+                    {pool.gas_balance_native == null
+                      ? "not observed"
+                      : `${pool.gas_balance_native} native`}{" "}
+                    ({pool.gas_status ?? "unknown"})
+                    {pool.gas_observed_at
+                      ? ` · gas observed ${new Date(pool.gas_observed_at).toLocaleString()}`
+                      : ""}{" "}
+                    · withdraw fee {formatMicro(pool.withdraw_fee_micro)} USDT ·
                     observed{" "}
                     {pool.observed_at
                       ? new Date(pool.observed_at).toLocaleString()
@@ -285,6 +340,35 @@ export default function UsdtPoolPanel() {
                       }
                     >
                       Set
+                    </Button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder={`Set ${pool.chain} cold wallet address`}
+                      value={coldWallets[pool.chain] ?? ""}
+                      onChange={(e) =>
+                        setColdWallets((prev) => ({
+                          ...prev,
+                          [pool.chain]: e.target.value,
+                        }))
+                      }
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy !== null || !coldWallets[pool.chain]}
+                      onClick={() =>
+                        run(`cold-${pool.chain}`, async () => {
+                          await invokeAdmin({
+                            action: "set_cold_wallet",
+                            chain: pool.chain,
+                            address: coldWallets[pool.chain].trim(),
+                          });
+                          toast({ title: "Cold wallet set" });
+                        })
+                      }
+                    >
+                      Set cold
                     </Button>
                   </div>
                 </div>

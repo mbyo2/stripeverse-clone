@@ -114,8 +114,8 @@ describe("chain-scoped send-safety destination", () => {
   });
 });
 
-describe("migration 20261294 guards (static pins)", () => {
-  const mig = read("supabase/migrations/20261294_usdt_withdraw_security.sql");
+describe("migration 20261296 guards (static pins)", () => {
+  const mig = read("supabase/migrations/20261296_usdt_withdraw_security.sql");
 
   it("trigger binds the chain-scoped destination", () => {
     expect(mig).toContain("'usdt:' || NEW.chain || ':'");

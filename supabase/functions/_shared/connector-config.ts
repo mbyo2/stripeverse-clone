@@ -28,6 +28,7 @@ export type ModeValue = "test" | "live";
  *  CEO decision 2026-11-12). Kept as the rail's own type so the
  *  config, the rail helper and the database can never drift apart. */
 export type { MomoFeeBearer } from "./momo-rail.ts";
+import { stablecoinsFeature } from "./stablecoin-api.ts";
 
 export function modeToEnvironment(mode: string | null | undefined, keyPrefix?: string | null): Environment {
   if (mode === "live") return "production";
@@ -61,11 +62,15 @@ export function environmentFromKeyString(raw: string): Environment | null {
 }
 
 /** Least-privilege scope allowlist for newly issued keys. Nothing on
- *  this list can withdraw to an external rail, change a settlement
- *  destination, change the business country, or manage keys.
- *  `transfers:write` CAN move wallet money to another BMaGlass user
- *  (POST /transfers) — it is deliberately NOT in the default set and
- *  minting it must be a warned, deliberate action. */
+ *  this list can change a settlement destination, change the business
+ *  country, or manage keys. `transfers:write` CAN move wallet money
+ *  to another BMaGlass user (POST /transfers) and the stablecoin
+ *  money scopes (`stablecoins:convert`, `stablecoins:withdraw`) CAN
+ *  convert balances / queue an external stablecoin withdrawal for
+ *  admin approval — all three are deliberately NOT in the default
+ *  set and minting them must be a warned, deliberate action. A
+ *  withdraw-scope key still cannot broadcast: signing stays with
+ *  the CEO hot-wallet step, exactly like the app. */
 export const ALLOWED_KEY_SCOPES = [
   "config:read",
   "invoices:create",
@@ -81,6 +86,10 @@ export const ALLOWED_KEY_SCOPES = [
   "mobile_money:create",
   "mobile_money:read",
   "transfers:write",
+  "stablecoins:read",
+  "stablecoins:deposit",
+  "stablecoins:convert",
+  "stablecoins:withdraw",
 ] as const;
 
 export const DEFAULT_KEY_SCOPES = [
@@ -186,6 +195,10 @@ export interface BusinessFacts {
    *  ('seller' default). Connectors render the buyer's total from
    *  this — they never decide it themselves. */
   feeBearer?: MomoFeeBearer;
+  /** Custodial stablecoin (USDT) gate facts at call time; null/absent
+   *  = not configured. The config only reports the gate — every
+   *  stablecoin money call re-checks it server-side. */
+  stablecoins?: import("./stablecoin-api.ts").StablecoinGateFacts | null;
 }
 
 /** The mobile-money gate matrix, in one place:
@@ -238,6 +251,7 @@ export function buildConnectorConfig(input: {
       transfers: (sandbox
         ? { status: "disabled", reason_code: "sandbox_simulation_only" }
         : { status: "enabled", reason_code: null }) as FeatureState,
+      stablecoins: stablecoinsFeature(environment, facts.stablecoins ?? null),
       mobile_money: {
         ...mobileMoneyFeature(facts),
         connected: !!facts.mobileMoneyConnected,

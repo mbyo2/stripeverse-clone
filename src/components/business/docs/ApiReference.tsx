@@ -21,6 +21,14 @@ const ENDPOINTS = [
   { method: "GET", path: "/bitcoin/balance", scope: "bitcoin:read", desc: "Custodial Bitcoin balance" },
   { method: "GET", path: "/bitcoin/deposit-address", scope: "bitcoin:read", desc: "Issued custodial deposit address" },
   { method: "POST", path: "/bitcoin/quote", scope: "bitcoin:read", desc: "60-second BTC quote (execution stays in the app)" },
+  { method: "GET", path: "/stablecoins", scope: "stablecoins:read", desc: "Custodial USDT balance, chains, limits and per-operation gate state" },
+  { method: "GET", path: "/stablecoins/deposit-address", scope: "stablecoins:deposit", desc: "Your USDT deposit address(es) — production keys only, only while deposits are enabled" },
+  { method: "GET", path: "/stablecoins/deposits", scope: "stablecoins:read", desc: "USDT deposit history" },
+  { method: "GET", path: "/stablecoins/withdrawals", scope: "stablecoins:read", desc: "USDT withdrawal history" },
+  { method: "POST", path: "/stablecoins/withdrawals", scope: "stablecoins:withdraw", desc: "Queue a USDT withdrawal for admin approval — live keys only, KYC, Idempotency-Key REQUIRED" },
+  { method: "POST", path: "/stablecoins/withdrawals/{id}/cancel", scope: "stablecoins:withdraw", desc: "Cancel a queued withdrawal (full refund to balance)" },
+  { method: "POST", path: "/stablecoins/convert/quote", scope: "stablecoins:convert", desc: "Live BTC/USDT/USD/ZMW convert quote (sandbox: simulated, not executable)" },
+  { method: "POST", path: "/stablecoins/convert", scope: "stablecoins:convert", desc: "Execute an atomic convert — live keys only, KYC, Idempotency-Key REQUIRED" },
   { method: "GET|POST", path: "/webhooks", scope: "any valid key", desc: "List / register webhook endpoints for the key's environment (secret shown once)" },
   { method: "GET", path: "/webhook-deliveries", scope: "any valid key", desc: "Webhook delivery log" },
 ];
@@ -44,7 +52,7 @@ export function ApiReference() {
           </div>
         ))}
         <p className="text-sm text-muted-foreground pt-2">
-          Not available via the API: MoonPay and third-party card issuing.
+          Custodial USDT only (no USDC). Production keys only for money movement; sandbox reads are simulated-empty. Until the pool is configured/funded and each operation is enabled, calls answer 409 not_configured/not_enabled — no address or balance is invented. Withdrawals queue for admin approval + hot-wallet signing; an API key never broadcasts. Stablecoin scopes are never in the default key set. Not available via the API: MoonPay, third-party card issuing and USDC.
         </p>
       </CardContent>
     </Card>

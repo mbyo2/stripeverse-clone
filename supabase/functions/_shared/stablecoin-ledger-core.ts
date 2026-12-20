@@ -11,7 +11,7 @@
 //     (btc_treasury float / float_accounts). Insufficient or
 //     unconfigured float = honest refusal. (The legacy
 //     usdt_execute_convert credited fiat wallets with NO float gate;
-//     this core is the fix specification — see migration 20261294.)
+//     this core is the fix specification — see migration 20261295.)
 //   * Every movement is a double-entry journal PER ASSET whose lines
 //     sum to zero. Cross-asset value transfer is two balanced
 //     journals (from-asset, to-asset) linked by one conversion id;
@@ -26,7 +26,7 @@
 //     enables them; enablement needs XPUBs + funded pools/float
 //     (stream A / CEO step). This module holds no keys or secrets.
 //
-// The SQL migration 20261294 is the production writer and mirrors
+// The SQL migration 20261295 is the production writer and mirrors
 // these formulas and state machines; StableLedgerEngine below is the
 // executable specification the vitest suite proves (including
 // concurrency, double-spend and replay behaviour). The engine

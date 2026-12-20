@@ -1,5 +1,5 @@
 // stablecoin-convert: persisted-quote convert across
-// BTC / USDT / USDC / USD / ZMW (stream B, migration 20261294).
+// BTC / USDT / USDC / USD / ZMW (stream B, migration 20261295).
 //
 // POST { action: "quote",   from_asset, to_asset, amount, idempotency_key }
 // POST { action: "execute", quote_id, idempotency_key }

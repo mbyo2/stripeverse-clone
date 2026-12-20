@@ -58,7 +58,22 @@
 //                           this API settled (announced exactly once,
 //                           when the create or a status poll through
 //                           this API observes the settlement)
+//   stablecoin.deposit.credited    — watcher credited a deposit
+//   stablecoin.withdrawal.queued   — withdrawal reserved + queued
+//   stablecoin.withdrawal.confirmed / .failed — admin outcome
+//   stablecoin.convert.completed   — atomic convert executed
 //   webhook.test          — sent by POST /webhooks/{id}/test
+//
+// Stablecoins (stream F, 2026-12-20): custodial USDT only (no USDC
+// balance exists). Scopes stablecoins:read/deposit/convert/withdraw
+// are never in the default key set; convert/withdraw are warned
+// money scopes like transfers:write. Sandbox keys get simulated-
+// empty reads and 403 on every money move / deposit address — the
+// real pool is production-only. Production answers the honest gate
+// (not_configured / not_enabled, HTTP 409) until xpubs + pool +
+// usdt_config flags are in place; no address or balance is invented.
+// Withdrawals queue for admin approval + CEO hot-wallet signing,
+// exactly like the app — an API key can never broadcast.
 // Deliveries are signed HMAC-SHA256 over `<t>.<body>` (header
 // X-BMaGlass-Signature: t=<unix>,v1=<hex>; receivers reject t outside
 // a 5-minute window) and every attempt is logged
@@ -82,8 +97,30 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 import {
   dispatchEvent,
+  dispatchStablecoinEvent,
   KNOWN_DEVELOPER_EVENTS,
 } from "../_shared/developer-webhooks.ts";
+import { stablecoinGate, type StablecoinGateFacts } from "../_shared/stablecoin-api.ts";
+import {
+  ASSET_DECIMALS,
+  type ConvertAsset,
+  convertMinor,
+  formatAssetMinor,
+  formatMicroUsdt,
+  isValidDestination,
+  parseAssetAmount,
+  parseUsdtAmount,
+  usdtChain,
+} from "../_shared/usdt-core.ts";
+import {
+  assertKycVerified,
+  chainMeta,
+  ensureUsdtDepositAddresses,
+  evmXpubConfigured,
+  fetchLiveRates,
+  loadUsdtConfig,
+  tronXpubConfigured,
+} from "../_shared/usdt-server.ts";
 import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
 import { notifyMerchantMomoOutcome } from "../_shared/merchant-webhooks.ts";
 import { linkFeeRateForMethod, paymentLinkAmounts, type FeePayer } from "../_shared/fee-math.ts";
@@ -252,7 +289,7 @@ function readIdempotencyKey(req: Request, body: any): string | Response | null {
 // fetch, never trusted from the client.
 // deno-lint-ignore no-explicit-any
 async function businessFacts(db: any, userId: string, environment: Environment): Promise<BusinessFacts> {
-  const [{ data: merchant }, { data: profile }, { data: momoConnection }] = await Promise.all([
+  const [{ data: merchant }, { data: profile }, { data: momoConnection }, usdtConfig] = await Promise.all([
     db.from("merchant_accounts")
       .select("business_name, address, status, mobile_money_enabled, momo_fee_bearer")
       .eq("user_id", userId).maybeSingle(),
@@ -266,6 +303,7 @@ async function businessFacts(db: any, userId: string, environment: Environment):
       .select("id").eq("user_id", userId).eq("status", "connected")
       .eq("environment", environment)
       .limit(1).maybeSingle(),
+    loadUsdtConfig(db),
   ]);
   const profileName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ").trim();
   return {
@@ -278,6 +316,13 @@ async function businessFacts(db: any, userId: string, environment: Environment):
     mobileMoneyToggleOn: !!merchant?.mobile_money_enabled,
     mobileMoneyConnected: !!momoConnection,
     feeBearer: merchant?.momo_fee_bearer === "buyer" ? "buyer" : "seller",
+    stablecoins: {
+      depositsEnabled: !!usdtConfig.deposits_enabled,
+      withdrawalsEnabled: !!usdtConfig.withdrawals_enabled,
+      convertEnabled: !!usdtConfig.convert_enabled,
+      evmConfigured: evmXpubConfigured(),
+      tronConfigured: tronXpubConfigured(),
+    },
   };
 }
 
@@ -429,8 +474,9 @@ serve(async (req) => {
         name: "BMaGlass Pay Developer API",
         version: "1",
         mode_note: "Production keys (bmg_live_…, legacy bmp_live_…) move real money. Sandbox keys (bmg_sandbox_…, legacy bmp_test_…) run on mainnet formats with simulated money: segregated sandbox objects, simulation-only settlement, no real wallet, ledger or chain activity.",
-        resources: ["connector/config", "wallets", "transactions", "transfers", "invoices", "payment-links", "mobile-money", "settings", "bitcoin", "webhooks", "webhook-deliveries"],
-        unavailable: ["moonpay", "card-issuing"],
+        resources: ["connector/config", "wallets", "transactions", "transfers", "invoices", "payment-links", "mobile-money", "settings", "bitcoin", "stablecoins", "webhooks", "webhook-deliveries"],
+        unavailable: ["moonpay", "card-issuing", "usdc"],
+        stablecoins_note: "Custodial USDT only, production keys only for money movement, gated by pool configuration (see GET /stablecoins). USDC is not offered.",
       });
     }
 
@@ -985,6 +1031,267 @@ serve(async (req) => {
       }).select("id, side, amount_zmw, amount_sats, fee_bps, fee_zmw, mid_rate_zmw, expires_at, created_at").single();
       if (error) throw error;
       return json(201, { data, mode: modeOf(key), environment: envOf(key), note: "Quote only — execution happens in the app (btc-trade), not via the API." });
+    }
+
+    // ── Stablecoins (custodial USDT only; stream F 2026-12-20) ──
+    // Same ledger, RPCs and gates as the app (usdt-* functions):
+    // usdt_config flags + watch-only xpubs + observed pool. Sandbox
+    // segregation mirrors bitcoin/wallets: simulated-empty reads,
+    // 403 on deposit address and every money move. Idempotency-Key
+    // is REQUIRED for withdraw/convert (namespaced `api:` so an API
+    // retry can never collide with an app-originated key).
+    const stablecoinFacts = async (): Promise<{ config: Awaited<ReturnType<typeof loadUsdtConfig>>; facts: StablecoinGateFacts }> => {
+      const config = await loadUsdtConfig(db);
+      return {
+        config,
+        facts: {
+          depositsEnabled: !!config.deposits_enabled,
+          withdrawalsEnabled: !!config.withdrawals_enabled,
+          convertEnabled: !!config.convert_enabled,
+          evmConfigured: evmXpubConfigured(),
+          tronConfigured: tronXpubConfigured(),
+        },
+      };
+    };
+    const gateResponse = (gate: ReturnType<typeof stablecoinGate>) =>
+      json(409, {
+        error: gate.reasonCode, status: gate.state, message: gate.message,
+        mode: modeOf(key), environment: envOf(key),
+      });
+    const kycGuard = async (): Promise<Response | null> => {
+      try {
+        await assertKycVerified(db, userId);
+        return null;
+      } catch {
+        return err(403, "kyc_required",
+          "Identity verification is required for this. Complete KYC in the app, then try again.");
+      }
+    };
+
+    if (resource === "stablecoins" && !sub && method === "GET") {
+      const denied = requireScope(key, "stablecoins:read"); if (denied) return denied;
+      const { config, facts } = await stablecoinFacts();
+      const gates = {
+        deposit: stablecoinGate("deposit", envOf(key), facts),
+        withdraw: stablecoinGate("withdraw", envOf(key), facts),
+        convert: stablecoinGate("convert", envOf(key), facts),
+      };
+      if (isSandbox(key)) {
+        return json(200, {
+          data: { asset: "USDT", chains: chainMeta(), gates, account: null },
+          mode: modeOf(key), environment: envOf(key), simulated: true,
+          note: "Sandbox keys never read the production stablecoin balance or pool.",
+        });
+      }
+      const { data: account } = await db.from("usdt_accounts")
+        .select("balance_micro, reserved_micro").eq("user_id", userId).maybeSingle();
+      const balance = Number(account?.balance_micro ?? 0);
+      const reserved = Number(account?.reserved_micro ?? 0);
+      return json(200, {
+        data: {
+          asset: "USDT",
+          chains: chainMeta(),
+          gates,
+          configured: { evm: facts.evmConfigured, tron: facts.tronConfigured },
+          limits: {
+            min_deposit_micro: config.min_deposit_micro,
+            min_withdraw_micro: config.min_withdraw_micro,
+            max_withdraw_micro: config.max_withdraw_micro,
+            convert_spread_bps: config.convert_spread_bps,
+          },
+          account: {
+            balance_micro: balance, reserved_micro: reserved,
+            available_micro: balance - reserved,
+            balance: formatMicroUsdt(BigInt(balance)),
+            available: formatMicroUsdt(BigInt(balance - reserved)),
+          },
+        },
+        mode: modeOf(key), environment: envOf(key),
+      });
+    }
+
+    if (resource === "stablecoins" && sub === "deposit-address" && method === "GET") {
+      const denied = requireScope(key, "stablecoins:deposit"); if (denied) return denied;
+      if (isSandbox(key)) {
+        return err(403, "test_mode_read_only",
+          "Sandbox keys never see the production stablecoin deposit address — sending real USDT to a sandbox flow would strand it. Use a production key for the real address.");
+      }
+      const { facts } = await stablecoinFacts();
+      const gate = stablecoinGate("deposit", envOf(key), facts);
+      if (gate.state !== "enabled") return gateResponse(gate);
+      const chainParam = url.searchParams.get("chain");
+      const chain = chainParam ? usdtChain(chainParam) : undefined;
+      if (chainParam && !chain) return err(400, "invalid_request", "Unknown network.");
+      const families = chain
+        ? { [chain.family]: await ensureUsdtDepositAddresses(db, userId, chain.family) }
+        : {
+          evm: await ensureUsdtDepositAddresses(db, userId, "evm"),
+          tron: await ensureUsdtDepositAddresses(db, userId, "tron"),
+        };
+      const addresses = Object.values(families)
+        .flatMap((f) => f.addresses)
+        .filter((a) => !chain || a.chain === chain.id);
+      return json(200, {
+        data: { asset: "USDT", addresses, families, chains: chainMeta() },
+        mode: modeOf(key), environment: envOf(key),
+      });
+    }
+
+    if (resource === "stablecoins" && (sub === "deposits" || sub === "withdrawals") && method === "GET") {
+      const denied = requireScope(key, "stablecoins:read"); if (denied) return denied;
+      if (isSandbox(key)) {
+        return json(200, { data: [], mode: modeOf(key), environment: envOf(key), simulated: true,
+          note: "Sandbox keys never read production stablecoin history." });
+      }
+      const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 25, 1), 100);
+      const table = sub === "deposits" ? "usdt_deposits" : "usdt_withdrawals";
+      const columns = sub === "deposits"
+        ? "id, chain, tx_hash, amount_micro, confirmations, required_confirmations, status, created_at, credited_at"
+        : "id, chain, to_address, amount_micro, fee_micro, status, pool_covered, tx_hash, created_at, decided_at, broadcast_at, confirmed_at";
+      const { data, error } = await db.from(table).select(columns)
+        .eq("user_id", userId).order("created_at", { ascending: false }).limit(limit);
+      if (error) throw error;
+      return json(200, { data, mode: modeOf(key), environment: envOf(key) });
+    }
+
+    if (resource === "stablecoins" && sub === "withdrawals" && method === "POST" && !parts[2]) {
+      const denied = requireScope(key, "stablecoins:withdraw"); if (denied) return denied;
+      const ro = requireLive(key); if (ro) return ro;
+      const frozen = await frozenGuard(db, userId); if (frozen) return frozen;
+      const { config, facts } = await stablecoinFacts();
+      const gate = stablecoinGate("withdraw", envOf(key), facts);
+      if (gate.state !== "enabled") return gateResponse(gate);
+      const chain = usdtChain(String(body?.chain ?? ""));
+      if (!chain) return err(400, "invalid_request", "Unknown network.");
+      const toAddress = String(body?.to_address ?? "").trim();
+      if (!isValidDestination(chain, toAddress)) {
+        return err(400, "invalid_request", "That destination address is not valid for this network.");
+      }
+      const parsed = parseUsdtAmount(String(body?.amount ?? ""));
+      if (!parsed.ok) return err(400, "invalid_request", parsed.error);
+      if (parsed.micro < BigInt(config.min_withdraw_micro)) {
+        return err(400, "invalid_request",
+          `Minimum withdrawal is ${formatMicroUsdt(BigInt(config.min_withdraw_micro))} USDT.`);
+      }
+      if (config.max_withdraw_micro != null && parsed.micro > BigInt(config.max_withdraw_micro)) {
+        return err(400, "invalid_request",
+          `Maximum withdrawal is ${formatMicroUsdt(BigInt(config.max_withdraw_micro))} USDT.`);
+      }
+      const idem = readIdempotencyKey(req, body);
+      if (idem instanceof Response) return idem;
+      if (!idem) {
+        return err(400, "idempotency_key_required",
+          "Send an Idempotency-Key header (8-128 characters), unique per logical withdrawal. Retries with the same key replay the original withdrawal instead of reserving twice.");
+      }
+      const kyc = await kycGuard(); if (kyc) return kyc;
+      const { data, error } = await db.rpc("usdt_reserve_withdrawal", {
+        p_user_id: userId, p_chain: chain.id, p_to_address: toAddress,
+        p_amount_micro: parsed.micro.toString(),
+        p_idempotency_key: `api:${idem}`,
+      });
+      if (error) return err(422, "withdrawal_failed", publicErrorMessage(error, "Withdrawal could not be queued."));
+      if (data?.id && !data.idempotent_replay) {
+        await dispatchStablecoinEvent(db, userId, "stablecoin.withdrawal.queued", {
+          withdrawal_id: data.id, chain: chain.id, to_address: toAddress,
+          amount_micro: Number(data.amount_micro), fee_micro: Number(data.fee_micro),
+          status: data.status, pool_covered: !!data.pool_covered, source: "api",
+        }, data.id);
+      }
+      return json(201, {
+        data: {
+          ...data,
+          message: data?.status === "queued_pool"
+            ? "Queued. The withdrawal pool on this network is being funded; you can cancel any time before approval for a full refund to your balance."
+            : "Queued for approval. The transaction hash appears here once it is broadcast.",
+        },
+        mode: modeOf(key), environment: envOf(key),
+      });
+    }
+
+    if (resource === "stablecoins" && sub === "withdrawals" && parts[2] && parts[3] === "cancel" && method === "POST") {
+      const denied = requireScope(key, "stablecoins:withdraw"); if (denied) return denied;
+      const ro = requireLive(key); if (ro) return ro;
+      const { data, error } = await db.rpc("usdt_cancel_withdrawal", {
+        p_user_id: userId, p_withdrawal_id: parts[2],
+      });
+      if (error) return err(422, "withdrawal_failed", publicErrorMessage(error, "Could not cancel the withdrawal."));
+      return json(200, { data, mode: modeOf(key), environment: envOf(key) });
+    }
+
+    if (resource === "stablecoins" && sub === "convert" && (method === "POST")) {
+      const denied = requireScope(key, "stablecoins:convert"); if (denied) return denied;
+      const isQuote = parts[2] === "quote";
+      if (!isQuote && parts[2]) return err(404, "not_found", "Unknown stablecoin convert route.");
+      const { config, facts } = await stablecoinFacts();
+      const gate = stablecoinGate("convert", envOf(key), facts);
+      // A sandbox quote is a price read (like bitcoin/quote): allowed
+      // only when convert itself is enabled in production config,
+      // flagged simulated, and never executable. Everything else
+      // follows the gate exactly.
+      if (gate.state === "sandbox_simulated") {
+        if (!isQuote) return err(403, "test_mode_read_only", gate.message);
+        if (!config.convert_enabled) {
+          return gateResponse(stablecoinGate("convert", "production", facts));
+        }
+      } else if (gate.state !== "enabled") {
+        return gateResponse(gate);
+      }
+      const ASSETS: ConvertAsset[] = ["BTC", "USDT", "USD", "ZMW"];
+      const from = String(body?.from_asset ?? "") as ConvertAsset;
+      const to = String(body?.to_asset ?? "") as ConvertAsset;
+      if (!ASSETS.includes(from) || !ASSETS.includes(to) || from === to) {
+        return err(400, "invalid_request", "Choose two different assets (BTC, USDT, USD, ZMW).");
+      }
+      const parsed = parseAssetAmount(from, String(body?.amount ?? ""));
+      if (!parsed.ok) return err(400, "invalid_request", parsed.error);
+      let rates;
+      try {
+        rates = await fetchLiveRates(db);
+      } catch (e) {
+        return err(502, "price_source_failed",
+          e instanceof Error ? e.message : "Live rate unavailable; refusing to guess.");
+      }
+      const { toMinor, rate } = convertMinor(from, to, parsed.minor, rates, config.convert_spread_bps);
+      if (toMinor <= 0n) return err(400, "invalid_request", "Amount is too small to convert at the live rate.");
+      const quote = {
+        from_asset: from, to_asset: to,
+        from_minor: parsed.minor.toString(), to_minor: toMinor.toString(),
+        from_display: `${formatAssetMinor(from, parsed.minor)} ${from}`,
+        to_display: `${formatAssetMinor(to, toMinor)} ${to}`,
+        rate, rate_as_of: rates.asOf, rate_source: rates.source,
+        spread_bps: config.convert_spread_bps, decimals: ASSET_DECIMALS,
+      };
+      if (isQuote) {
+        return json(200, { data: { quote }, mode: modeOf(key), environment: envOf(key),
+          ...(isSandbox(key) ? { simulated: true, note: "Sandbox quote only — it cannot be executed with a sandbox key." } : {}) });
+      }
+      const ro = requireLive(key); if (ro) return ro;
+      const frozen = await frozenGuard(db, userId); if (frozen) return frozen;
+      const idem = readIdempotencyKey(req, body);
+      if (idem instanceof Response) return idem;
+      if (!idem) {
+        return err(400, "idempotency_key_required",
+          "Send an Idempotency-Key header (8-128 characters), unique per logical conversion. Retries with the same key replay the original conversion.");
+      }
+      const expected = Number(body?.expected_rate);
+      if (Number.isFinite(expected) && expected > 0 && Math.abs(rate - expected) / expected > 0.02) {
+        return err(409, "rate_moved", "The rate moved more than 2% since your quote. Please review the new rate and confirm again.");
+      }
+      const kyc = await kycGuard(); if (kyc) return kyc;
+      const { data, error } = await db.rpc("usdt_execute_convert", {
+        p_user_id: userId, p_from_asset: from, p_to_asset: to,
+        p_from_minor: parsed.minor.toString(), p_to_minor: toMinor.toString(),
+        p_rate: rate, p_rate_source: rates.source, p_rate_as_of: rates.asOf,
+        p_spread_bps: config.convert_spread_bps,
+        p_idempotency_key: `api:${idem}`,
+      });
+      if (error) return err(422, "convert_failed", publicErrorMessage(error, "Conversion failed."));
+      if (data?.id && !data.idempotent_replay) {
+        await dispatchStablecoinEvent(db, userId, "stablecoin.convert.completed", {
+          convert_id: data.id, ...quote, source: "api",
+        }, data.id);
+      }
+      return json(201, { data: { ...data, quote }, mode: modeOf(key), environment: envOf(key) });
     }
 
     // ── Invoices (developer_invoices; segregated per environment) ──

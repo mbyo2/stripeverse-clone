@@ -90,13 +90,23 @@ describe("key prefixes and environment derivation", () => {
 });
 
 describe("scope allowlist", () => {
-  it("contains the connector scopes and nothing that can move money out", () => {
+  it("contains the connector scopes; only deliberate money scopes move money", () => {
+    // Stream F (2026-12-20) deliberately added stablecoins:withdraw/
+    // convert as warned, non-default money scopes (withdrawals queue
+    // for admin approval; a key never broadcasts). Everything else
+    // that could move money out / change settlement / manage keys
+    // stays unissuable.
     for (const s of ["config:read", "invoices:create", "invoices:read", "webhooks:manage"]) {
       expect(ALLOWED_KEY_SCOPES).toContain(s);
       expect(DEFAULT_KEY_SCOPES).toContain(s);
     }
     for (const s of ALLOWED_KEY_SCOPES) {
+      if (s === "stablecoins:withdraw") continue;
       expect(s).not.toMatch(/withdraw|payout|settlement|country|keys:|admin/);
+    }
+    for (const s of ["transfers:write", "stablecoins:convert", "stablecoins:withdraw"]) {
+      expect(ALLOWED_KEY_SCOPES).toContain(s);
+      expect(DEFAULT_KEY_SCOPES).not.toContain(s);
     }
   });
 

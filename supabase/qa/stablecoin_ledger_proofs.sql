@@ -1,5 +1,5 @@
 -- stablecoin_ledger_proofs.sql — stream B proofs for migration
--- 20261294. STAGING/QA ONLY. Everything runs in one transaction and
+-- 20261295. STAGING/QA ONLY. Everything runs in one transaction and
 -- ROLLS BACK: config stays disabled, no pool is really funded, no
 -- balance persists. Requires two existing QA auth.users rows
 -- (pass -v qa_user_1=... -v qa_user_2=... to psql, or edit below).

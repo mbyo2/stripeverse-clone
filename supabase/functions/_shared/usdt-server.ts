@@ -15,7 +15,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 import { fetchMedianBtcUsd } from "./price-index.ts";
 import {
   baseUnitsToMicro,
+  deriveEvmDepositAddress,
+  deriveTronDepositAddress,
   isUsableAccountXpub,
+  validateAccountXpub,
   TRONGRID_ORIGIN,
   USDT_CHAINS,
   type UsdtChain,
@@ -546,8 +549,89 @@ export async function evmTxCanonical(
     const receipt = await evmRpc(chain, "eth_getTransactionReceipt", [txHash]);
     if (receipt === null) return false;
     const r = receipt as { status?: string };
-    // status 0x0 = reverted; a reverted transfer never moved funds.
     return r.status !== "0x0";
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Deposit-address assignment, shared by usdt-deposit-address (app) and
+// developer-api /stablecoins/deposit-address so both surfaces return
+// the SAME stable per-user address. Callers gate on
+// config.deposits_enabled BEFORE calling: while deposits are off no
+// address is derived or returned (showing one traps early senders).
+// XPUB must be a valid account-level xpub (stream A): absent, garbage,
+// xprv or wrong-depth all read not_configured, no address generated.
+// ---------------------------------------------------------------------------
+
+export async function ensureUsdtDepositAddresses(
+  admin: AdminClient,
+  userId: string,
+  family: "evm" | "tron",
+): Promise<{
+  status: "ready" | "not_configured";
+  message?: string;
+  addresses: Array<{ chain: string; address: string; derivation_index: number }>;
+}> {
+  const xpub = (Deno.env.get(
+    family === "evm" ? "USDT_EVM_XPUB" : "USDT_TRON_XPUB",
+  ) ?? "").trim();
+  let fingerprintId: string;
+  try {
+    fingerprintId = validateAccountXpub(xpub).fingerprintId;
+  } catch {
+    return {
+      status: "not_configured",
+      message:
+        "USDT deposits on this network are not configured yet. No address has been generated.",
+      addresses: [],
+    };
+  }
+  const { data: existing } = await admin
+    .from("usdt_deposit_addresses")
+    .select("chain, address, derivation_index")
+    .eq("user_id", userId)
+    .eq("family", family)
+    .order("chain");
+  if (existing?.length) return { status: "ready", addresses: existing };
+  const { data: index, error: indexError } = await admin.rpc(
+    "usdt_next_derivation_index",
+    { p_family: family },
+  );
+  if (indexError) throw new Error("Could not allocate a deposit address.");
+  const derivationIndex = Number(index);
+  const address = family === "evm"
+    ? deriveEvmDepositAddress(xpub, derivationIndex)
+    : deriveTronDepositAddress(xpub, derivationIndex);
+  const { data, error } = await admin.rpc("usdt_assign_deposit_address", {
+    p_user_id: userId,
+    p_family: family,
+    p_address: address,
+    p_derivation_index: derivationIndex,
+    p_xpub_fingerprint: fingerprintId,
+  });
+  if (error) {
+    const { data: retry } = await admin
+      .from("usdt_deposit_addresses")
+      .select("chain, address, derivation_index")
+      .eq("user_id", userId)
+      .eq("family", family)
+      .order("chain");
+    if (retry?.length) return { status: "ready", addresses: retry };
+    throw new Error("Could not assign a deposit address.");
+  }
+  return { status: "ready", addresses: data };
+}
+
+// Native gas balance in MAJOR units (ETH/TRX/...), null = unknown.
+export async function evmNativeBalance(
+  chain: UsdtChain,
+  address: string,
+): Promise<number | null> {
+  try {
+    const result = await evmRpc(chain, "eth_getBalance", [address, "latest"]) as string;
+    return Number(BigInt(result)) / 1e18;
   } catch {
     return null;
   }
@@ -603,6 +687,25 @@ export async function evmTxTransfers(
           baseUnits: BigInt(log.data as string),
         };
       });
+  } catch {
+    return null;
+  }
+}
+
+/** Tron native balance in TRX (account balance is in sun). */
+export async function tronNativeBalance(
+  address: string,
+): Promise<number | null> {
+  try {
+    const res = await fetch(
+      `${TRONGRID_ORIGIN}/v1/accounts/${encodeURIComponent(address)}`,
+      { headers: tronHeaders(), signal: AbortSignal.timeout(15000) },
+    );
+    if (!res.ok) return null;
+    const body = await res.json();
+    const account = body?.data?.[0];
+    if (!account) return 0;
+    return typeof account.balance === "number" ? account.balance / 1e6 : null;
   } catch {
     return null;
   }

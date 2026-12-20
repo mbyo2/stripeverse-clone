@@ -36,17 +36,20 @@ import {
   USDT_CHAINS,
   type UsdtChain,
 } from "../_shared/usdt-core.ts";
+import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
 import {
   adminClient,
   corsHeaders,
   evmBlockHash,
   evmBlockNumber,
+  evmNativeBalance,
   evmNativeBalanceWei,
   evmTransferLogs,
   evmTxCanonical,
   evmUsdtBalanceMicro,
   json,
   tronIncomingUsdt,
+  tronNativeBalance,
   tronNativeBalanceSun,
   tronNowBlock,
   tronTxState,
@@ -128,7 +131,12 @@ async function recordAndMaybeCredit(
     requiredConfirmations: required,
   });
   if (action === "ignore_terminal") {
-    return data.status === "credited" ? "credited" : "detected";
+    if (data.status === "credited") {
+      // Exactly-once claim inside dispatch: rescans stay silent.
+      await announceDepositCredited(admin, deposit, data.id, amountMicro);
+      return "credited";
+    }
+    return "detected";
   }
   if (action === "mark_reorged" || action === "alert_credited_reorg") {
     await admin.rpc("usdt_mark_deposit_reorged", { p_deposit_id: data.id });
@@ -142,6 +150,10 @@ async function recordAndMaybeCredit(
   if (creditError) {
     console.error("usdt_credit_deposit failed", data.id, creditError);
     return "other";
+  }
+  if (credit?.status === "credited") {
+    await announceDepositCredited(admin, deposit, data.id, amountMicro);
+    return "credited";
   }
   return credit?.status === "credited"
     ? "credited"
@@ -171,6 +183,20 @@ async function recheckDetected(admin: Admin, chain: UsdtChain): Promise<number> 
     // canonical === null (unreachable): leave untouched, retry next run.
   }
   return reorged;
+}
+
+/** stablecoin.deposit.credited, exactly once per deposit row
+ *  (claim in developer_event_dispatches; rescans stay silent). */
+async function announceDepositCredited(
+  admin: Admin,
+  deposit: { userId: string; chain: UsdtChain; txHash: string; from: string },
+  depositId: string,
+  amountMicro: bigint,
+): Promise<void> {
+  await dispatchStablecoinEvent(admin, deposit.userId, "stablecoin.deposit.credited", {
+    deposit_id: depositId, chain: deposit.chain.id, tx_hash: deposit.txHash,
+    from_address: deposit.from, amount_micro: Number(amountMicro),
+  }, depositId).catch(() => false);
 }
 
 async function scanEvmChain(
@@ -328,17 +354,19 @@ async function scanTron(
 }
 
 /**
- * Refresh pool observations, split hot vs unswept, plus the hot
- * wallet's native gas balance. A partial sum never overwrites a good
- * observation. EVM addresses dedupe case-insensitively so a hot
- * wallet that equals a deposit address is never double-counted.
+ * Refresh pool observations: hot + cold + unswept deposit-address
+ * balances (split for admin PoR), plus hot-wallet native gas in
+ * MAJOR units. Paginated address loading (no 250 cap); EVM dedupe is
+ * case-insensitive and a deposit address that IS hot/cold is counted
+ * in that bucket only. A partial read never overwrites a good
+ * observation.
  */
 async function refreshPools(admin: Admin): Promise<Record<string, unknown>[]> {
   const results: Record<string, unknown>[] = [];
   for (const chain of USDT_CHAINS) {
     const { data: pool } = await admin
       .from("usdt_pools")
-      .select("hot_wallet_address")
+      .select("hot_wallet_address, cold_wallet_address")
       .eq("chain", chain.id)
       .maybeSingle();
     const addresses = await allDepositAddresses(admin, chain.id, null);
@@ -346,8 +374,10 @@ async function refreshPools(admin: Admin): Promise<Record<string, unknown>[]> {
     const depositTargets = new Map<string, string>();
     for (const a of addresses) depositTargets.set(key(a.address), a.address);
     const hot: string | null = pool?.hot_wallet_address ?? null;
+    const cold: string | null = pool?.cold_wallet_address ?? null;
     if (hot) depositTargets.delete(key(hot));
-    if (!hot && depositTargets.size === 0) {
+    if (cold) depositTargets.delete(key(cold));
+    if (!hot && !cold && depositTargets.size === 0) {
       results.push({ chain: chain.id, observed_micro: null, note: "no addresses" });
       continue;
     }
@@ -362,30 +392,41 @@ async function refreshPools(admin: Admin): Promise<Record<string, unknown>[]> {
       if (balance === null) { complete = false; break; }
       unswept += balance;
     }
-    const hotBalance = complete && hot ? await balanceOf(hot) : hot ? null : 0n;
-    if (!complete || hotBalance === null) {
+    const hotBalance = complete && hot ? await balanceOf(hot) : null;
+    const coldBalance = complete && cold ? await balanceOf(cold) : null;
+    if (!complete || (hot && hotBalance === null) || (cold && coldBalance === null)) {
       results.push({ chain: chain.id, observed_micro: null, note: "rpc unreachable" });
       continue;
     }
-    const gasNative = hot
+    const total = unswept + (hotBalance ?? 0n) + (coldBalance ?? 0n);
+    const gas = hot
       ? chain.family === "tron"
-        ? await tronNativeBalanceSun(hot)
-        : await evmNativeBalanceWei(chain, hot)
+        ? await tronNativeBalance(hot)
+        : await evmNativeBalance(chain, hot)
       : null;
-    await admin.rpc("usdt_set_pool_observation_v2", {
+    const { error: v2Error } = await admin.rpc("usdt_set_pool_observation_v2", {
       p_chain: chain.id,
       p_hot_wallet_address: hot,
-      p_hot_observed_micro: hotBalance.toString(),
-      p_unswept_observed_micro: unswept.toString(),
-      p_gas_native_balance: gasNative?.toString() ?? null,
+      p_cold_wallet_address: cold,
+      p_observed_balance_micro: total.toString(),
+      p_hot_balance_micro: hot ? (hotBalance ?? 0n).toString() : null,
+      p_unswept_balance_micro: unswept.toString(),
+      p_cold_balance_micro: cold ? (coldBalance ?? 0n).toString() : null,
+      p_gas_balance_native: gas,
       p_source: "usdt-watcher",
     });
+    if (v2Error) {
+      console.error("pool observation v2 failed", chain.id, v2Error);
+      results.push({ chain: chain.id, observed_micro: null, note: "observation write failed" });
+      continue;
+    }
     results.push({
       chain: chain.id,
-      hot_micro: hotBalance.toString(),
+      observed_micro: total.toString(),
+      hot_micro: hot ? (hotBalance ?? 0n).toString() : null,
       unswept_micro: unswept.toString(),
-      observed_micro: (hotBalance + unswept).toString(),
-      gas_native: gasNative?.toString() ?? null,
+      cold_micro: cold ? (coldBalance ?? 0n).toString() : null,
+      gas_native: gas,
       gas_asset: chain.gasAsset,
     });
   }

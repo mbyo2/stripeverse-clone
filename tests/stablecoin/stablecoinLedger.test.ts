@@ -2,7 +2,7 @@
 // POS+link intents / PoR — executable specification tests.
 // Includes concurrency (pool race, double-spend), replay and
 // idempotency-conflict proofs against the reference engine whose
-// formulas/state machines migration 20261294 mirrors in SQL.
+// formulas/state machines migration 20261295 mirrors in SQL.
 
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -418,9 +418,9 @@ describe("proof of reserves", () => {
   });
 });
 
-describe("migration 20261294 contract (static pins)", () => {
+describe("migration 20261295 contract (static pins)", () => {
   const sql = readFileSync(
-    new URL("../../supabase/migrations/20261294_stablecoin_ledger_convert.sql", import.meta.url),
+    new URL("../../supabase/migrations/20261295_stablecoin_ledger_convert.sql", import.meta.url),
     "utf8",
   );
   it("ships disabled, no seed liquidity, service-role money RPCs", () => {

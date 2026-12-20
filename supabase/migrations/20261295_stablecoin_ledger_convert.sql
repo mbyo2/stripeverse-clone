@@ -1,4 +1,4 @@
--- 20261294 — Stream B: atomic double-entry ledger / convert / P2P
+-- 20261295 — Stream B: atomic double-entry ledger / convert / P2P
 -- escrow / POS+payment-link intents / proof-of-reserves for
 -- BTC, USDT, USDC, USD, ZMW (2026-12-20).
 --
