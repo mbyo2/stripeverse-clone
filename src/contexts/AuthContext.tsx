@@ -30,6 +30,13 @@ export type { RecoveryOutcome };
 export type SignInResult = {
   ok: boolean;
   emailNotConfirmed: boolean;
+  /**
+   * Set when !ok: the password was right but the account has an
+   * authenticator enrolled, so the login page must collect a TOTP
+   * code and re-submit. The password-only session has already been
+   * signed out by the time this returns — it never survives.
+   */
+  twoFactorRequired?: boolean;
 };
 
 // What a sign-up attempt came to. The Register page navigates on
@@ -88,8 +95,8 @@ type AuthContextType = {
   updateUserPassword: (password: string) => Promise<boolean>;
   resendEmailConfirmation: () => Promise<void>;
   resendConfirmationEmail: (email: string) => Promise<ResendConfirmationOutcome>;
-  enable2FA: () => Promise<{ qrCode: string; secret: string }>;
-  verify2FA: (token: string) => Promise<boolean>;
+  enable2FA: (currentTotpCode?: string) => Promise<{ qrCode: string; secret: string; backupCodes?: string[] }>;
+  verify2FA: (token: string, userIdOverride?: string) => Promise<boolean>;
   disable2FA: (token: string) => Promise<void>;
   checkRateLimit: (action: string) => Promise<boolean>;
   sessionTimeoutWarning: boolean;
@@ -105,9 +112,13 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Enforced per-action attempt limits applied by checkRateLimit via the
-// check_advanced_rate_limit RPC. Exported so the API Rate Limits page can
-// show the same numbers the app actually enforces — not invented ones.
+// Historical per-action attempt targets. These are NOT client-enforced
+// any more: check_advanced_rate_limit is service_role-only since
+// migration 20261290 (it was anon-callable and anyone could burn the
+// global buckets), and the old client identifier was random per attempt
+// so the limit never tripped anyway. Sign-in/sign-up throttling is
+// GoTrue's server-side auth rate limiting. Kept exported for display
+// compatibility only — do not present these as enforced numbers.
 export const AUTH_RATE_LIMIT_ATTEMPTS: Record<string, number> = {
   login: 5,
   signup: 3,
@@ -130,6 +141,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const recoveryRef = useRef<Promise<RecoveryOutcome> | null>(null);
+  // While a signIn() call is between password acceptance and the TOTP
+  // verdict, the auth listener must not publish the password-only
+  // session (the login page would navigate straight to the dashboard
+  // on `user` before the code is checked). signIn publishes the
+  // session itself once every factor has passed, or signs it out.
+  const signInGateRef = useRef(false);
 
   /**
    * Guaranteed LOCAL end of the session, used when GoTrue has
@@ -242,6 +259,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        if (event === "SIGNED_IN" && signInGateRef.current) {
+          // Password accepted, TOTP verdict pending: hold the session
+          // unpublished (see signInGateRef). signIn() sets state and
+          // records the login event itself on full success.
+          return;
+        }
         setSession(session);
         setUser(session?.user ?? null);
         setIsLoading(false);
@@ -315,98 +338,111 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const checkRateLimit = async (action: string): Promise<boolean> => {
-    try {
-      // Server-side rate limiting using database function
-      const identifier = user?.id || 'anonymous_' + Math.random().toString(36).substring(7);
-
-      const { data, error } = await supabase.rpc('check_advanced_rate_limit', {
-        p_identifier: identifier,
-        p_action: action,
-        p_max_attempts: AUTH_RATE_LIMIT_ATTEMPTS[action] ?? 3,
-        p_window_minutes: AUTH_RATE_LIMIT_WINDOW_MINUTES,
-        p_ip_address: null // IP would be captured server-side in production
-      });
-      
-      if (error) {
-        console.error('Rate limit check error:', error);
-        // Allow on error to prevent blocking legitimate users
-        return true;
-      }
-      
-      if (!data) {
-        toast({
-          title: "Rate limit exceeded",
-          description: "Too many attempts. Please try again in 15 minutes.",
-          variant: "destructive",
-        });
-        return false;
-      }
-      
-      return true;
-    } catch (error) {
-      console.error('Rate limit error:', error);
-      // Allow on error to prevent blocking legitimate users
-      return true;
-    }
+  const checkRateLimit = async (_action: string): Promise<boolean> => {
+    // No client-side rate-limit RPC any more (migration 20261290):
+    // check_advanced_rate_limit is service_role-only because the
+    // anon-callable version let anyone burn the global webhook/API
+    // buckets, and this client's identifier was random per attempt
+    // when logged out, so the check never actually tripped. Real
+    // throttling for login/signup/reset is GoTrue's server-side auth
+    // rate limiting; edge functions keep their global buckets via
+    // the service-role RPC. Kept as a no-op so call sites and the
+    // context shape stay stable.
+    return true;
   };
 
   const signIn = async (email: string, password: string, twoFactorCode?: string): Promise<SignInResult> => {
+    signInGateRef.current = true;
     try {
       setIsLoading(true);
 
-      if (!(await checkRateLimit('login'))) return { ok: false, emailNotConfirmed: false };
-
-      const { error } = await supabase.auth.signInWithPassword({ 
-        email, 
-        password 
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
       });
-      
-      if (error) throw error;
-      
-      // Check if 2FA is enabled for this user
-      if (user) {
-        const { data: twoFactorData } = await supabase
-          .from('two_factor_auth')
-          .select('enabled')
-          .eq('user_id', user.id)
-          .single();
 
-        if (twoFactorData?.enabled && !twoFactorCode) {
-          throw new Error('2FA_REQUIRED');
+      if (error) throw error;
+
+      // The user signInWithPassword RETURNED is the authority. The
+      // pre-sign-in `user` state is normally null on a fresh login,
+      // which is exactly how the old `if (user)` 2FA check was
+      // skipped entirely (world-release audit P0-1).
+      const signedInUser = data.user;
+      if (!signedInUser || !data.session) {
+        throw new Error("Sign in failed. Please try again.");
+      }
+
+      // 2FA status comes from the RPC — two_factor_auth itself is
+      // service-only since migration 20261290 (the secret must never
+      // be client-readable). Fail CLOSED: if we cannot establish
+      // whether a second factor is enrolled, the password-only
+      // session does not survive.
+      const { data: twoFactorStatus, error: twoFactorError } =
+        await (supabase as any).rpc('get_2fa_status');
+      if (twoFactorError) {
+        await supabase.auth.signOut({ scope: "local" });
+        toast({
+          title: "Sign in failed",
+          description: "We could not verify your account security settings. Please try again.",
+          variant: "destructive",
+        });
+        return { ok: false, emailNotConfirmed: false };
+      }
+
+      if (twoFactorStatus?.enabled) {
+        if (!twoFactorCode) {
+          // Password was right; a code is still owed. Sign the
+          // password-only session out before returning so it can
+          // never be used, and let the login page collect the code.
+          await supabase.auth.signOut({ scope: "local" });
+          return { ok: false, emailNotConfirmed: false, twoFactorRequired: true };
+        }
+        if (twoFactorCode.length !== 6 || !/^\d{6}$/.test(twoFactorCode)) {
+          await supabase.auth.signOut({ scope: "local" });
+          toast({
+            title: "Invalid 2FA code format",
+            description: "2FA code must be exactly 6 digits.",
+            variant: "destructive",
+          });
+          return { ok: false, emailNotConfirmed: false, twoFactorRequired: true };
         }
 
-        // Enhanced 2FA validation - must be done BEFORE setting auth state
-        if (twoFactorData?.enabled && twoFactorCode) {
-          if (twoFactorCode.length !== 6 || !/^\d{6}$/.test(twoFactorCode)) {
-            toast({
-              title: "Invalid 2FA code format",
-              description: "2FA code must be exactly 6 digits.",
-              variant: "destructive",
-            });
-            return { ok: false, emailNotConfirmed: false };
-          }
-          
-          const isValid = await verify2FA(twoFactorCode);
-          if (!isValid) {
-            // Log security event for failed 2FA
-            await supabase.rpc('log_security_event', {
-              p_user_id: user?.id,
-              p_event_type: '2fa_verification_failed',
-              p_event_data: { email },
-              p_risk_score: 6
-            });
-            
-            toast({
-              title: "Invalid 2FA code",
-              description: "Please check your authenticator app and try again.",
-              variant: "destructive",
-            });
-            return { ok: false, emailNotConfirmed: false };
-          }
+        const isValid = await verify2FA(twoFactorCode, signedInUser.id);
+        if (!isValid) {
+          await supabase.rpc('log_security_event', {
+            p_user_id: signedInUser.id,
+            p_event_type: '2fa_verification_failed',
+            p_event_data: { email },
+            p_risk_score: 6
+          });
+          // A failed second factor ends the session — it must never
+          // linger in storage as a usable password-only login.
+          await supabase.auth.signOut({ scope: "local" });
+          toast({
+            title: "Invalid 2FA code",
+            description: "Please check your authenticator app and try again.",
+            variant: "destructive",
+          });
+          return { ok: false, emailNotConfirmed: false, twoFactorRequired: true };
         }
       }
-      
+
+      // Every factor passed: publish the session the listener held
+      // back, and record the login telemetry it would have recorded.
+      setSession(data.session);
+      setUser(signedInUser);
+      void recordLoginSecurityEvent(signedInUser);
+      void supabase.from('user_sessions').insert({
+        user_id: signedInUser.id,
+        session_token: data.session.access_token,
+        expires_at: new Date(data.session.expires_at! * 1000).toISOString(),
+        device_info: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          language: navigator.language
+        }
+      });
+
       clearSessionEndedNotice();
       toast({
         title: "Welcome back!",
@@ -416,11 +452,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return { ok: true, emailNotConfirmed: false };
       // Navigation will be handled by components that use this context
     } catch (error: any) {
-      if (error.message === '2FA_REQUIRED') {
-        // Handle 2FA requirement in UI
-        return { ok: false, emailNotConfirmed: false };
-      }
-
       toast({
         title: "Sign in failed",
         description: toUserFacingError(error),
@@ -428,6 +459,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       });
       return { ok: false, emailNotConfirmed: isEmailNotConfirmedError(error) };
     } finally {
+      signInGateRef.current = false;
       setIsLoading(false);
     }
   };
@@ -644,14 +676,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const enable2FA = async (): Promise<{ qrCode: string; secret: string }> => {
+  const enable2FA = async (currentTotpCode?: string): Promise<{ qrCode: string; secret: string; backupCodes?: string[] }> => {
     try {
+      // Rotating an already-enabled factor requires a current code
+      // (enforced server-side in generate-totp-secret); first-time
+      // setup passes none. The new secret lands in pending_* and is
+      // promoted only when verify-totp sees a valid code from it.
       const { data, error } = await supabase.functions.invoke('generate-totp-secret', {
-        body: { userId: user?.id }
+        body: { userId: user?.id, currentTotpCode }
       });
-      
+
       if (error) throw error;
-      
+
       return data;
     } catch (error: any) {
       toast({
@@ -663,14 +699,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const verify2FA = async (token: string): Promise<boolean> => {
+  const verify2FA = async (token: string, userIdOverride?: string): Promise<boolean> => {
     try {
+      // userIdOverride exists for sign-in, where the context `user`
+      // state is still the pre-login value (null) — the freshly
+      // signed-in user's id must be passed explicitly.
       const { data, error } = await supabase.functions.invoke('verify-totp', {
-        body: { userId: user?.id, token }
+        body: { userId: userIdOverride ?? user?.id, token }
       });
-      
+
       if (error) throw error;
-      
+
       return data.valid;
     } catch (error: any) {
       toast({
@@ -684,15 +723,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const disable2FA = async (token: string) => {
     try {
-      const isValid = await verify2FA(token);
-      if (!isValid) {
-        throw new Error('Invalid 2FA code');
+      // RPC-only since migration 20261290: disable_2fa verifies the
+      // current TOTP server-side (with attempt limiting) before it
+      // clears the factor. No direct two_factor_auth write exists
+      // for clients any more.
+      const { data, error } = await (supabase as any).rpc('disable_2fa', {
+        p_totp_code: token,
+      });
+      if (error) throw error;
+      if (!data?.ok) {
+        throw new Error(data?.message || 'Invalid 2FA code');
       }
-
-      await supabase
-        .from('two_factor_auth')
-        .update({ enabled: false, secret: null })
-        .eq('user_id', user?.id);
 
       toast({
         title: "2FA disabled",

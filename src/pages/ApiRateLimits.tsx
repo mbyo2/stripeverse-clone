@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth, AUTH_RATE_LIMIT_ATTEMPTS, AUTH_RATE_LIMIT_WINDOW_MINUTES } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { Gauge, Clock, AlertTriangle, Shield } from "lucide-react";
 import { ListPageSkeleton } from "@/components/ui/skeletons";
 import PageErrorState from "@/components/PageErrorState";
@@ -30,12 +30,11 @@ const ApiRateLimits = () => {
   });
 
   // Denominators come only from real enforcement sources — never invented:
-  //  - auth actions (login, signup, …): the attempt limits AuthContext
-  //    passes to the check_advanced_rate_limit RPC;
   //  - api_call: the user's plan limit from the tier_limits table
   //    (api_calls_per_hour), the same table subscription billing reads.
-  // Any other action has no configured per-action limit, so only its
-  // attempt count is shown.
+  // Auth actions (login, signup, …) are throttled by the auth server
+  // itself, not by a number this page can show, so only their attempt
+  // count is shown. Any other action likewise shows attempts only.
   const { data: apiCallLimit } = useQuery({
     queryKey: ["api-call-limit", user?.id],
     queryFn: async (): Promise<number | null> => {
@@ -56,8 +55,7 @@ const ApiRateLimits = () => {
   });
 
   const limitFor = (action: string): number | undefined =>
-    AUTH_RATE_LIMIT_ATTEMPTS[action] ??
-    (action === "api_call" ? apiCallLimit ?? undefined : undefined);
+    action === "api_call" ? apiCallLimit ?? undefined : undefined;
 
   if (isLoading)
     return (
@@ -170,7 +168,7 @@ const ApiRateLimits = () => {
         )}
 
         <p className="text-xs text-muted-foreground mt-6">
-          Limits shown are the enforced ones: sign-in and sign-up limits ({AUTH_RATE_LIMIT_ATTEMPTS.login} and {AUTH_RATE_LIMIT_ATTEMPTS.signup} attempts per {AUTH_RATE_LIMIT_WINDOW_MINUTES} minutes) come from the app's rate-limit checks, and the API-call limit is your account's hourly limit from the tier settings. Actions without a configured limit show attempts only.
+          The API-call limit shown is your account's hourly limit from the tier settings. Sign-in and sign-up attempts are throttled by the auth server; actions without a configured limit show attempts only.
         </p>
       </main>
     </div>
