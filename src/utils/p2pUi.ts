@@ -271,6 +271,32 @@ export function adEffectivePriceZmw(
   return Math.round(indexZmw * (1 + ad.margin_percent / 100) * 100) / 100;
 }
 
+/** Direction of the latest index move vs the previous snapshot
+ *  the client saw. Pure; equal/missing prices are "flat" so the UI
+ *  never invents a move that did not happen. */
+export function priceDirection(
+  previous: number | null | undefined,
+  current: number | null | undefined,
+): "up" | "down" | "flat" {
+  if (!previous || !current || previous <= 0 || current <= 0) return "flat";
+  if (current > previous) return "up";
+  if (current < previous) return "down";
+  return "flat";
+}
+
+/** Ticking age label for the price header ("12s ago", "3m 5s ago").
+ *  Pure so the marketplace can re-render it every second and the
+ *  user can SEE the feed is alive (CEO report 2026-12-20: price
+ *  looked static). Future timestamps clamp to 0s. */
+export function priceAgeLabel(createdAt: string, nowMs: number): string {
+  const ageSec = Math.max(0, Math.floor((nowMs - new Date(createdAt).getTime()) / 1000));
+  if (!Number.isFinite(ageSec)) return "unknown";
+  if (ageSec < 60) return `${ageSec}s ago`;
+  const m = Math.floor(ageSec / 60);
+  const sec = ageSec % 60;
+  return sec ? `${m}m ${sec}s ago` : `${m}m ago`;
+}
+
 /** Signed % distance from the index (e.g. +2.5 means 2.5% above). */
 export function percentVsIndex(
   priceZmw: number | null | undefined,

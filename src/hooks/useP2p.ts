@@ -129,12 +129,20 @@ export function useP2pUnmaturedHolds(enabled = true) {
   });
 }
 
+/** Snapshot writer runs every 60s (pg_cron); poll at 15s so a new
+ *  snapshot is on screen within 15s instead of up to ~2 minutes
+ *  when the two 60s clocks were out of phase (CEO report
+ *  2026-12-20: marketplace price "not changing"). */
+export const P2P_PRICE_POLL_MS = 15_000;
+export const P2P_ADS_POLL_MS = 30_000;
+
 export function useP2pPrice() {
   return useQuery({
     queryKey: p2pKeys.price,
     queryFn: fetchLatestPriceSnapshot,
     staleTime: MONEY_QUERY_STALE_TIME,
-    refetchInterval: 60_000,
+    refetchInterval: P2P_PRICE_POLL_MS,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -143,6 +151,10 @@ export function useP2pAds() {
     queryKey: p2pKeys.ads,
     queryFn: fetchActiveAds,
     staleTime: MONEY_QUERY_STALE_TIME,
+    // Margin ads reprice off the index; poll so the board visibly
+    // moves with the market instead of freezing at mount.
+    refetchInterval: P2P_ADS_POLL_MS,
+    refetchOnWindowFocus: true,
   });
 }
 

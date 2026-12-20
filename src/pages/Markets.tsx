@@ -50,7 +50,7 @@ import {
   type PriceAlert,
 } from "@/lib/marketsStorage";
 
-const STATS_REFETCH_MS = 30_000;
+const STATS_REFETCH_MS = 10_000;
 const SPARKLINE_REFETCH_MS = 5 * 60_000;
 const CANDLE_REFETCH_MS = 60_000;
 
