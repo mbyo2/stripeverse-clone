@@ -21,6 +21,7 @@ import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
 import {
   classifyDestination,
   formatMicroUsdt,
+  isValidDestination,
   parseUsdtAmount,
   usdtChain,
 } from "../_shared/usdt-core.ts";
