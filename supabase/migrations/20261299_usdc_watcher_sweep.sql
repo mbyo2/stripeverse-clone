@@ -148,6 +148,12 @@ ALTER TABLE public.stable_asset_pools
   ADD COLUMN IF NOT EXISTS hot_target_micro bigint
     NOT NULL DEFAULT 0 CHECK (hot_target_micro >= 0);
 
+-- Withdrawals gain asset FIRST: _stable_pool_available below is a
+-- LANGUAGE sql function whose body is validated at CREATE time.
+ALTER TABLE public.usdt_withdrawals
+  ADD COLUMN IF NOT EXISTS asset text NOT NULL DEFAULT 'USDT'
+    CHECK (asset IN ('USDT','USDC'));
+
 -- Fresh USDC pool coverage on one chain (30-min staleness, same as
 -- USDT): observed minus withdrawals already approved/broadcast.
 CREATE OR REPLACE FUNCTION public._stable_pool_available(
