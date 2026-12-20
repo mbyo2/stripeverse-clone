@@ -210,7 +210,9 @@ describe("edge/client wiring pins", () => {
 
   it("watcher pages addresses, throttles user scans, verifies Tron token", () => {
     const watcher = read("supabase/functions/usdt-watcher/index.ts");
-    expect(watcher).toContain("fetchDepositAddresses");
+    // Integration: stream A pagination (allDepositAddresses, 500/page)
+    // superseded stream C fetchDepositAddresses — same guarantee.
+    expect(watcher).toContain("allDepositAddresses");
     expect(watcher).toContain(".range(from,");
     expect(watcher).toContain("USER_SCAN_COOLDOWN_MS");
     const server = read("supabase/functions/_shared/usdt-server.ts");
