@@ -1055,3 +1055,58 @@ export function proactiveRebalanceNeed(input) {
 export function rebalanceExpired(createdAtMs, nowMs, maxWaitMinutes) {
     return nowMs - createdAtMs >= Math.max(1, Math.trunc(maxWaitMinutes)) * 60_000;
 }
+// ── Stale reserved-withdrawal sweep + deposit-scan rotation ─────────────
+// (world-release fix wave B, 2026-12-20: audit 03-bitcoin D1/D3)
+/**
+ * May the sweeper refund this withdrawal? Only a row still in
+ * 'reserved' with NO txid recorded and untouched for the whole stale
+ * window. A recorded txid means a broadcast was attempted and its
+ * outcome is unresolved — refunding could pay the user twice if the
+ * transaction later confirms, so those rows stay for manual
+ * reconciliation (runbook §8) however old they are. The stale window
+ * (30 min at the call site) is far longer than any live execution of
+ * executeReservedWithdrawal (bounded by 20s explorer timeouts), and
+ * updated_at is refreshed when a queued send resumes into 'reserved',
+ * so a row this old with no txid is one whose execution died before
+ * broadcast — its sats are stranded until refunded.
+ */
+export function isStaleReservedWithdrawal(row, nowMs, staleMs) {
+    if (row.status !== "reserved")
+        return false;
+    if (row.txid !== null && row.txid !== "")
+        return false;
+    if (!Number.isFinite(row.updatedAtMs))
+        return false;
+    return nowMs - row.updatedAtMs >= Math.max(60_000, Math.trunc(staleMs));
+}
+/**
+ * Rotating deposit-scan cursor. Each check_deposits run scans at most
+ * `budget` addresses starting just after the persisted cursor
+ * (derivation_index order), wrapping to the beginning when it reaches
+ * the end, so every assigned address is scanned once per
+ * ceil(total / budget) runs — there is no user count past which
+ * deposits stop being seen. Returns the cursor to persist: the last
+ * index scanned in the forward pass, or -1 when the run wrapped and
+ * covered the tail (next run starts from the beginning again).
+ * `scannedForward` / `scannedWrap` are the derivation indexes actually
+ * scanned in each pass (ascending).
+ */
+export function nextDepositScanCursor(input) {
+    const budget = Math.max(1, Math.trunc(input.budget));
+    const forward = input.scannedForward;
+    const wrap = input.scannedWrap;
+    // Wrapped pass happened (forward pass ran out of addresses): the
+    // whole tail was covered; if the wrap pass also used less than the
+    // remaining budget, everything was scanned — restart from -1.
+    // Otherwise continue after the last wrapped index next run.
+    if (wrap.length > 0) {
+        const used = forward.length + wrap.length;
+        return used < budget ? -1 : wrap[wrap.length - 1];
+    }
+    if (forward.length === 0)
+        return -1;
+    // Forward pass filled the budget exactly: continue after it. A
+    // short forward pass with no wrap means the end was reached and
+    // there was nothing before the cursor to wrap to.
+    return forward.length < budget ? -1 : forward[forward.length - 1];
+}

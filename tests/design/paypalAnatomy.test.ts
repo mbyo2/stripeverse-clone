@@ -244,9 +244,11 @@ describe("wave 3: send / request, P2P, payment links", () => {
 
   it("marketplace: buy/sell is a segmented pill control; offers are hairline rows", () => {
     const mkt = read("src/pages/P2PMarketplace.tsx");
-    expect(mkt).toContain("flex bg-secondary rounded-full p-1 gap-1");
+    // Segmented buy/sell pill moved into MarketplaceFilters (2026-12-20).
+    const filters = read("src/components/p2p/MarketplaceFilters.tsx");
+    expect(filters).toContain("flex rounded-full bg-secondary p-1");
     expect(mkt).toContain(
-      "rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden",
+      "divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card",
     );
     const ad = read("src/components/p2p/AdCard.tsx");
     expect(ad).toContain('<div className="px-4 py-4 sm:px-5">');

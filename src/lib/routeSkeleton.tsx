@@ -185,6 +185,7 @@ const PREFIX: Array<[string, ReactNode]> = [
   ["/card/", <CardPageSkeleton />],
   ["/p2p/orders/", <TradeRoomSkeleton />],
   ["/p2p/disputes/", <DetailPageSkeleton />],
+  ["/p2p/merchant/", <DetailPageSkeleton />],
   ["/admin/users/", <DetailPageSkeleton />],
   ["/admin/", <TablePageSkeleton />],
   ["/pay/", <CheckoutSkeleton />],

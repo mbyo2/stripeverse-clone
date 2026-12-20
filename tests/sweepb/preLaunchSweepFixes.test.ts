@@ -74,7 +74,7 @@ describe("Dead-end removals", () => {
   });
   it("P2P marketplace empty state offers the Post an Ad action", () => {
     const src = read("src/pages/P2PMarketplace.tsx");
-    expect(src).toContain('action={paused ? undefined : { label: "Post an Ad"');
+    expect(src).toContain('{ label: "Post an Ad", onClick: () => navigate("/p2p/ads/new") }');
   });
   it("BitcoinWallet send result panels have a Done button that closes the dialog", () => {
     const src = read("src/pages/BitcoinWallet.tsx");
