@@ -976,6 +976,10 @@ serve(async (req) => {
           p_amount_sats: sats,
           p_idempotency_key: idempotency_key.trim(),
           p_max_daily_sats: sendPolicy.maxDailySats,
+          // Send safety (migration 20261292): the allowlist/step-up
+          // trigger on lightning_payments binds to this destination —
+          // the exact invoice, by payment hash.
+          p_send_destination: `ln:${details.paymentHash}`,
         },
       );
       if (reserveErr) {
@@ -988,6 +992,10 @@ serve(async (req) => {
         }
         if (msg.includes("Idempotency key already used")) {
           return json(409, { error: "This payment request was already used. Start a new payment." });
+        }
+        if (msg.includes("withdrawal allowlist") || msg.includes("safety waiting period") ||
+            msg.includes("authenticator confirmation")) {
+          return json(403, { error: msg });
         }
         throw reserveErr;
       }
@@ -1239,6 +1247,11 @@ serve(async (req) => {
           p_amount_sats: sats,
           p_idempotency_key: idempotency_key.trim(),
           p_max_daily_sats: sendPolicy.maxDailySats,
+          // Send safety (migration 20261292): bind the allowlist/
+          // step-up trigger to the Lightning address / LNURL input
+          // the user reviewed — stable and listable, unlike the
+          // single-use invoice hash.
+          p_send_destination: input.trim(),
         },
       );
       if (reserveErr) {
@@ -1251,6 +1264,10 @@ serve(async (req) => {
         }
         if (msg.includes("Idempotency key already used")) {
           return json(409, { error: "This payment request was already used. Start a new payment." });
+        }
+        if (msg.includes("withdrawal allowlist") || msg.includes("safety waiting period") ||
+            msg.includes("authenticator confirmation")) {
+          return json(403, { error: msg });
         }
         throw reserveErr;
       }

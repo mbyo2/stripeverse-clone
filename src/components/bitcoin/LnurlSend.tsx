@@ -11,6 +11,10 @@ import { resolveEdgeFunctionError } from "@/utils/edgeFunctionError";
 import { toUserFacingError } from "@/utils/userFacingError";
 import { useToast } from "@/hooks/use-toast";
 import { Zap, Loader2, Send, Download } from "lucide-react";
+import {
+  StepUpCodeField,
+  useSendSafetyGate,
+} from "@/components/security/SendSafetyGate";
 
 /**
  * Custodial LNURL — pay a Lightning address / LNURL-pay code, or
@@ -108,6 +112,7 @@ export function LnurlSend({
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const safetyGate = useSendSafetyGate();
   const idemKeyRef = useRef<string>("");
   const pollRef = useRef<number | null>(null);
 
@@ -209,6 +214,12 @@ export function LnurlSend({
         description: `This payment is ${sats.toLocaleString()} sats, but only ${wallet.available_sats.toLocaleString()} sats are available.`,
         variant: "destructive",
       });
+      return;
+    }
+    // Send-safety gate (migration 20261292): allowlist + step-up,
+    // bound to the Lightning address / LNURL input reviewed here.
+    // (LNURL-withdraw below is inbound — receiving stays open.)
+    if (!(await safetyGate.pass(destination.trim(), sats, "lnurl"))) {
       return;
     }
     setSending(true);
@@ -461,6 +472,7 @@ export function LnurlSend({
             />
           </div>
         )}
+        {safetyGate.stepUpNeeded && <StepUpCodeField gate={safetyGate} />}
         <Button className="w-full" onClick={pay} disabled={sending}>
           {sending
             ? <Loader2 className="h-4 w-4 animate-spin mr-2" />

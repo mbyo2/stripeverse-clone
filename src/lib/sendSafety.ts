@@ -3,12 +3,22 @@ import { supabase } from "@/integrations/supabase/client";
 /**
  * Send-safety client (benchmark hardening, 2026-12-03).
  *
- * Mirrors the server rules in migration 20261260 so the UI can give
- * instant, honest feedback — but the server is always the authority:
- * authorize_send re-checks everything, and a BEFORE INSERT trigger
- * on btc_withdrawals refuses a gated withdrawal even if this client
+ * Mirrors the server rules in migrations 20261260 + 20261292 so the
+ * UI can give instant, honest feedback — but the server is always
+ * the authority: authorize_send re-checks everything, and BEFORE
+ * INSERT triggers on every money-out table (btc_withdrawals,
+ * lightning_payments, usdt_withdrawals, paypal_withdrawals,
+ * bank_withdrawals) refuse a gated withdrawal even if this client
  * code is bypassed.
+ *
+ * Amounts are in the rail's native unit: sats (btc/lightning/lnurl),
+ * micro-USDT (usdt), cents (paypal), ngwee (bank). Destinations:
+ * address (btc/usdt), 'ln:<payment_hash>' (lightning), the Lightning
+ * address/LNURL input (lnurl), recipient email (paypal),
+ * 'bank:<bank_account_id>' (bank).
  */
+
+export type SendRail = "btc" | "lightning" | "lnurl" | "usdt" | "paypal" | "bank";
 
 export interface SendSafetyStatus {
   allowlist_enabled: boolean;
@@ -92,10 +102,12 @@ export function coverageLabel(s: BackingSnapshot): string {
 export async function fetchSendSafetyStatus(
   destination: string,
   amountSats: number,
+  rail: SendRail = "btc",
 ): Promise<SendSafetyStatus | null> {
   const { data, error } = await (supabase as any).rpc("get_send_safety_status", {
     p_destination: destination,
     p_amount_sats: amountSats,
+    p_rail: rail,
   });
   if (error) return null;
   return data as SendSafetyStatus;
@@ -105,11 +117,13 @@ export async function authorizeSend(
   destination: string,
   amountSats: number,
   totpCode?: string | null,
+  rail: SendRail = "btc",
 ): Promise<AuthorizeSendResult> {
   const { data, error } = await (supabase as any).rpc("authorize_send", {
     p_destination: destination,
     p_amount_sats: amountSats,
     p_totp_code: totpCode ?? null,
+    p_rail: rail,
   });
   if (error) {
     return {
@@ -125,4 +139,31 @@ export async function fetchBackingSnapshot(): Promise<BackingSnapshot | null> {
   const { data, error } = await (supabase as any).rpc("platform_backing_snapshot");
   if (error) return null;
   return data as BackingSnapshot;
+}
+
+/**
+ * Pure: exact decimal-string → minor-unit conversion for the gate.
+ * The amount authorized here must equal the amount the server
+ * trigger sees (micro-USDT / cents / ngwee), so this is string
+ * math, never parseFloat. Returns null on anything unparseable or
+ * with more fractional digits than the unit allows.
+ */
+export function decimalToMinorUnits(amount: string, decimals: number): number | null {
+  const v = amount.trim();
+  const m = v.match(/^(\d+)(?:\.(\d+))?$/);
+  if (!m) return null;
+  const frac = m[2] ?? "";
+  if (frac.length > decimals) return null;
+  const minor = Number(m[1]) * 10 ** decimals + Number(frac.padEnd(decimals, "0") || "0");
+  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+}
+
+/** Pure: USDT amount string → micro-USDT (6 dp), or null. */
+export function usdtAmountToMicro(amount: string): number | null {
+  return decimalToMinorUnits(amount, 6);
+}
+
+/** Pure: fiat amount string → cents/ngwee (2 dp), or null. */
+export function fiatAmountToCents(amount: string): number | null {
+  return decimalToMinorUnits(amount, 2);
 }

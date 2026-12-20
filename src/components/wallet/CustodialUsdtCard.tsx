@@ -41,6 +41,11 @@ import {
   type UsdtDepositRow,
   type UsdtWithdrawal,
 } from "@/lib/usdtCustodial";
+import {
+  StepUpCodeField,
+  useSendSafetyGate,
+} from "@/components/security/SendSafetyGate";
+import { usdtAmountToMicro } from "@/lib/sendSafety";
 
 const ASSETS: ConvertAsset[] = ["BTC", "USDT", "USD", "ZMW"];
 
@@ -71,6 +76,7 @@ export default function CustodialUsdtCard() {
   const [wdChain, setWdChain] = useState("tron");
   const [wdAddress, setWdAddress] = useState("");
   const [wdAmount, setWdAmount] = useState("");
+  const safetyGate = useSendSafetyGate();
 
   const [cvFrom, setCvFrom] = useState<ConvertAsset>("USDT");
   const [cvTo, setCvTo] = useState<ConvertAsset>("BTC");
@@ -310,6 +316,7 @@ export default function CustodialUsdtCard() {
                   immediately and the withdrawal queues for approval; you
                   can cancel before approval for a full refund.
                 </p>
+                {safetyGate.stepUpNeeded && <StepUpCodeField gate={safetyGate} />}
                 <Button
                   disabled={
                     busy !== null || !info.config.withdrawals_enabled ||
@@ -317,6 +324,14 @@ export default function CustodialUsdtCard() {
                   }
                   onClick={() =>
                     run("withdraw", async () => {
+                      // Send-safety gate (migration 20261292).
+                      const micro = usdtAmountToMicro(wdAmount.trim());
+                      if (micro === null) {
+                        throw new Error("Enter a valid USDT amount.");
+                      }
+                      if (!(await safetyGate.pass(wdAddress.trim(), micro, "usdt"))) {
+                        return;
+                      }
                       const result = await createUsdtWithdrawal({
                         chain: wdChain,
                         toAddress: wdAddress.trim(),

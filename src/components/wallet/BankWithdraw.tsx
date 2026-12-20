@@ -26,6 +26,11 @@ import {
   computeBankPayoutFee,
   ZAMBIAN_BANKS,
 } from "@/utils/bankPayout";
+import {
+  StepUpCodeField,
+  useSendSafetyGate,
+} from "@/components/security/SendSafetyGate";
+import { fiatAmountToCents } from "@/lib/sendSafety";
 
 interface WalletLike {
   id: string;
@@ -102,6 +107,7 @@ const BankWithdraw = ({ wallet }: { wallet: WalletLike | null }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  const safetyGate = useSendSafetyGate();
   const [amount, setAmount] = useState("");
   const [methodId, setMethodId] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -441,8 +447,18 @@ const BankWithdraw = ({ wallet }: { wallet: WalletLike | null }) => {
           </div>
         </div>
       )}
+      {safetyGate.stepUpNeeded && <StepUpCodeField gate={safetyGate} />}
       <Button
-        onClick={() => createMutation.mutate()}
+        onClick={async () => {
+          // Send-safety gate (migration 20261292): allowlist +
+          // step-up bound to the saved bank account + amount in ngwee.
+          if (!selectedMethod) return;
+          const ngwee = fiatAmountToCents(amount);
+          if (ngwee === null) return;
+          if (await safetyGate.pass(`bank:${selectedMethod.id}`, ngwee, "bank")) {
+            createMutation.mutate();
+          }
+        }}
         className="w-full h-12 rounded-full text-base font-semibold"
         disabled={
           !payoutsEnabled ||

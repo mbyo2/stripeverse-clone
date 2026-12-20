@@ -142,9 +142,12 @@ const Transparency = () => {
             <h2 className="text-xl font-semibold">What protects your account today</h2>
             <p>
               Authenticator-app two-factor authentication; an optional
-              withdrawal allowlist that only lets your Bitcoin leave to
-              addresses you approved, with a 24-hour safety wait on new
-              addresses; a step-up authenticator check on large withdrawals;
+              withdrawal allowlist that only lets money leave to
+              destinations you approved — Bitcoin and Lightning
+              addresses, USDT addresses, PayPal emails and saved bank
+              accounts — with a 24-hour safety wait on new
+              destinations; a step-up authenticator check on large
+              withdrawals on every rail;
               a personal anti-phishing code; sign-in alerts for new devices;
               and the ability to sign out every other device. You can set all
               of these in Security Settings.

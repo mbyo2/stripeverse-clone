@@ -174,7 +174,10 @@ describe("LightningSend UI (source proof)", () => {
   });
 
   it("never renders raw ids, hashes, or provider text", () => {
-    expect(ui).not.toContain("payment_hash");
+    // payment_hash is read only to bind the send-safety gate to this
+    // exact invoice (migration 20261292) — it must never render.
+    expect(ui).toContain("safetyGate.pass(`ln:${decoded.payment_hash}`");
+    expect(ui).not.toMatch(/>\s*\{decoded\.payment_hash\}/);
     expect(ui).not.toContain("{result.paymentId");
   });
 });

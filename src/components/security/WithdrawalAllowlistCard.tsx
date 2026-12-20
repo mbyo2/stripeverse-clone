@@ -22,11 +22,13 @@ interface AllowlistRow {
 }
 
 /**
- * Withdrawal allowlist (benchmark hardening, 2026-12-03): when on,
- * on-chain Bitcoin withdrawals can only go to addresses listed here,
- * and a newly added address unlocks only after the safety waiting
- * period. Enforced server-side (authorize_send + a trigger on
- * btc_withdrawals) — this card is only the controls.
+ * Withdrawal allowlist (benchmark hardening, 2026-12-03; all rails
+ * 2026-12-20, migration 20261292): when on, withdrawals on every
+ * rail — on-chain Bitcoin, Lightning/LNURL, USDT, PayPal, bank —
+ * can only go to destinations listed here, and a newly added
+ * destination unlocks only after the safety waiting period.
+ * Enforced server-side (authorize_send + BEFORE INSERT triggers on
+ * each rail's table) — this card is only the controls.
  */
 export const WithdrawalAllowlistCard = () => {
   const { user } = useAuth();
@@ -77,7 +79,7 @@ export const WithdrawalAllowlistCard = () => {
     onSuccess: (_d, enabled) => {
       toast.success(
         enabled
-          ? "Withdrawal allowlist is on. Withdrawals can only go to your listed addresses."
+          ? "Withdrawal allowlist is on. Withdrawals can only go to your listed destinations."
           : "Withdrawal allowlist is off.",
       );
       invalidate();
@@ -133,12 +135,18 @@ export const WithdrawalAllowlistCard = () => {
       <CardContent className="space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <p className="text-sm font-medium">Only send to addresses you trust</p>
+            <p className="text-sm font-medium">Only send to destinations you trust</p>
             <p className="text-sm text-muted-foreground">
-              When this is on, Bitcoin withdrawals can only go to the addresses
-              below. A new address unlocks 24 hours after you add it — so if
-              someone else ever got into your account, they could not add their
-              own address and withdraw to it straight away.
+              When this is on, withdrawals on every rail — Bitcoin,
+              Lightning, USDT, PayPal and bank — can only go to the
+              destinations below: Bitcoin or USDT addresses, Lightning
+              addresses, PayPal emails. A new destination unlocks 24
+              hours after you add it — so if someone else ever got into
+              your account, they could not add their own destination and
+              withdraw to it straight away. Note: a one-off Lightning
+              invoice has no stable destination to list, so with the
+              allowlist on, pay Lightning addresses instead of raw
+              invoices.
             </p>
           </div>
           <Switch
@@ -151,10 +159,10 @@ export const WithdrawalAllowlistCard = () => {
 
         <div className="grid gap-2 sm:grid-cols-[1fr_180px_auto]">
           <div className="grid gap-1.5">
-            <Label htmlFor="allowlist-address">Bitcoin address</Label>
+            <Label htmlFor="allowlist-address">Destination</Label>
             <Input
               id="allowlist-address"
-              placeholder="bc1…"
+              placeholder="bc1… / name@wallet.com / PayPal email"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               className="font-mono text-xs"
@@ -182,11 +190,11 @@ export const WithdrawalAllowlistCard = () => {
 
         <div className="space-y-2">
           {entries.isLoading && (
-            <p className="text-sm text-muted-foreground">Loading your addresses…</p>
+            <p className="text-sm text-muted-foreground">Loading your destinations…</p>
           )}
           {entries.data?.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              No addresses yet. Add the wallets you withdraw to most.
+              No destinations yet. Add the wallets and accounts you withdraw to most.
             </p>
           )}
           {entries.data?.map((row) => {

@@ -3,8 +3,9 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CHAIN_LABELS, SUPPORTED_CHAINS, WALLETCONNECT_PROJECT_ID } from "@/lib/web3/wagmiConfig";
-import { Loader2, Plug, PlugZap, Unplug, AlertTriangle } from "lucide-react";
+import { CHAIN_LABELS, SUPPORTED_CHAINS, walletConnectQrEnabled } from "@/lib/web3/wagmiConfig";
+import { WALLET_QR_COMING_SOON_MESSAGE } from "@/lib/web3/walletConnect";
+import { Loader2, Plug, PlugZap, Unplug, AlertTriangle, Info } from "lucide-react";
 
 export const WalletConnectStatus = () => {
   const { address, status, connector, chainId: accountChainId } = useAccount();
@@ -12,8 +13,6 @@ export const WalletConnectStatus = () => {
   const { disconnect, isPending: disconnecting } = useDisconnect();
   const { switchChain, isPending: switching } = useSwitchChain();
 
-  const projectIdMissing =
-    !WALLETCONNECT_PROJECT_ID || WALLETCONNECT_PROJECT_ID.startsWith("REPLACE_");
 
   const stateMeta: Record<typeof status, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: JSX.Element }> = {
     disconnected: { label: "Disconnected", variant: "outline", icon: <Unplug className="h-3.5 w-3.5" /> },
@@ -34,7 +33,7 @@ export const WalletConnectStatus = () => {
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2">
           <Plug className="h-4 w-4" />
-          WalletConnect Status
+          External wallet connection
         </CardTitle>
         <Badge variant={meta.variant} className="flex items-center gap-1">
           {meta.icon}
@@ -42,13 +41,10 @@ export const WalletConnectStatus = () => {
         </Badge>
       </CardHeader>
       <CardContent className="space-y-4">
-        {projectIdMissing && (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              WalletConnect Project ID is missing. Mobile QR pairing will not work until
-              <code className="mx-1">VITE_WALLETCONNECT_PROJECT_ID</code> is set.
-            </span>
+        {!walletConnectQrEnabled && (
+          <div className="flex items-start gap-2 rounded-md border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{WALLET_QR_COMING_SOON_MESSAGE}</span>
           </div>
         )}
 

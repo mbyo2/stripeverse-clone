@@ -97,6 +97,8 @@ import {
   feeRateFromBlockstreamEstimates,
   feeRateFromMempoolRecommended,
   filterUncommittedUtxos,
+  isStaleReservedWithdrawal,
+  nextDepositScanCursor,
   planConsolidation,
   planRebalanceAmount,
   planUtxoScan,
@@ -478,12 +480,45 @@ async function receive(supabase: any, userId: string) {
 // ── check_deposits ─────────────────────────────────────────────────────────
 
 async function checkDeposits(supabase: any) {
-  const { data: assignments, error } = await supabase
+  // Rotating scan (audit D3): the old query always read the FIRST
+  // MAX_SCAN_ADDRESSES assignments, so user #2,001's deposit address
+  // was never scanned and their deposits never credited. Each run
+  // now scans a budget-sized window starting after a persisted
+  // cursor (derivation_index order), wrapping to the beginning at
+  // the end — every assigned address is scanned once per
+  // ceil(total / budget) runs, at any user count. While the total
+  // fits the budget this is exactly the old full scan.
+  const budget = MAX_SCAN_ADDRESSES;
+  let cursor = -1;
+  const { data: settings } = await supabase
+    .from("platform_settings")
+    .select("btc_deposit_scan_cursor")
+    .limit(1)
+    .maybeSingle();
+  if (settings?.btc_deposit_scan_cursor !== null &&
+      settings?.btc_deposit_scan_cursor !== undefined) {
+    const parsed = Number(settings.btc_deposit_scan_cursor);
+    if (Number.isFinite(parsed)) cursor = Math.trunc(parsed);
+  }
+  const { data: forward, error } = await supabase
     .from("btc_address_assignments")
     .select("user_id, address, derivation_index")
-    .order("created_at", { ascending: true })
-    .limit(MAX_SCAN_ADDRESSES);
+    .gt("derivation_index", cursor)
+    .order("derivation_index", { ascending: true })
+    .limit(budget);
   if (error) throw error;
+  let wrap: any[] = [];
+  if ((forward?.length ?? 0) < budget && cursor >= 0) {
+    const { data: wrapRows, error: wrapErr } = await supabase
+      .from("btc_address_assignments")
+      .select("user_id, address, derivation_index")
+      .lte("derivation_index", cursor)
+      .order("derivation_index", { ascending: true })
+      .limit(budget - (forward?.length ?? 0));
+    if (wrapErr) throw wrapErr;
+    wrap = wrapRows ?? [];
+  }
+  const assignments = [...(forward ?? []), ...wrap];
 
   const mediumSats = envInt("BTC_DEPOSIT_MEDIUM_SATS", 500_000);
   const largeSats = envInt("BTC_DEPOSIT_LARGE_SATS", 2_000_000);
@@ -585,12 +620,30 @@ async function checkDeposits(supabase: any) {
     });
   }
 
+  // Persist the rotation cursor (best-effort: a failed write only
+  // means the next run rescans this window — deposits credit
+  // exactly once regardless, via btc_record_deposit).
+  const nextCursor = nextDepositScanCursor({
+    budget,
+    scannedForward: (forward ?? []).map((a: any) => Number(a.derivation_index)),
+    scannedWrap: wrap.map((a: any) => Number(a.derivation_index)),
+  });
+  const { error: cursorErr } = await supabase
+    .from("platform_settings")
+    .update({ btc_deposit_scan_cursor: nextCursor })
+    .eq("id", true);
+  if (cursorErr) {
+    console.error("check_deposits: scan cursor persist failed", cursorErr);
+  }
+
   return json(200, {
-    checked_addresses: assignments?.length ?? 0,
+    checked_addresses: assignments.length,
     deposits_seen: seen,
     credited,
     errors,
     link_attempts: linkAttempts,
+    scan_cursor: nextCursor,
+    scan_budget: budget,
   });
 }
 
@@ -928,13 +981,31 @@ async function crossCheckLargeDeposit(
 
 async function fetchAddressTxs(address: string): Promise<any[]> {
   const byId = new Map<string, any>();
-  // Confirmed history (newest 25 — sufficient at custodial launch scale;
-  // deposits are credited when fresh) plus the mempool view.
-  for (const suffix of ["/txs", "/txs/mempool"]) {
+  // Mempool view plus confirmed history, paginated (audit D3): the
+  // old single /txs read saw only the newest 25 confirmed txs, so a
+  // deposit buried under >25 later txs on the (reused) address —
+  // scanner downtime, busy address — was missed forever. Esplora
+  // pages confirmed history 25 at a time via /txs/chain/<last_txid>;
+  // follow it up to MAX_TX_PAGES pages (250 confirmed txs) or a
+  // short page, whichever comes first.
+  const mempoolRes = await esplora(`/address/${address}/txs/mempool`);
+  if (!mempoolRes.ok) {
+    throw new Error(`Esplora /txs/mempool failed: ${mempoolRes.status}`);
+  }
+  for (const tx of await mempoolRes.json()) byId.set(tx.txid, tx);
+
+  const MAX_TX_PAGES = 10;
+  const PAGE_SIZE = 25;
+  let lastTxid: string | null = null;
+  for (let page = 0; page < MAX_TX_PAGES; page++) {
+    const suffix = lastTxid ? `/txs/chain/${lastTxid}` : "/txs/chain";
     const res = await esplora(`/address/${address}${suffix}`);
     if (!res.ok) throw new Error(`Esplora ${suffix} failed: ${res.status}`);
     const txs = await res.json();
+    if (!Array.isArray(txs) || txs.length === 0) break;
     for (const tx of txs) byId.set(tx.txid, tx);
+    if (txs.length < PAGE_SIZE) break;
+    lastTxid = txs[txs.length - 1].txid;
   }
   return [...byId.values()];
 }
@@ -1809,6 +1880,18 @@ async function resumeAwaitingWithdrawals(supabase: any, policy: RebalancePolicy)
       }
       continue;
     }
+    // Instant sends need a fee rate to execute; fetch it BEFORE the
+    // resume flip so a fee-source outage leaves the row
+    // 'awaiting_rebalance' (retried next tick) instead of stranded
+    // in 'reserved' until the stale-reserved sweeper refunds it.
+    let feeRate: number | null = null;
+    if (row.mode !== "batch") {
+      feeRate = await fetchFeeRateSatVb();
+      if (!feeRate) {
+        console.error("btc-onchain rebalance: withdrawal waits for a fee rate", row.id);
+        continue;
+      }
+    }
     const { error: resumeErr } = await supabase.rpc("btc_resume_awaiting_withdrawal", {
       p_withdrawal_id: row.id,
     });
@@ -1818,11 +1901,6 @@ async function resumeAwaitingWithdrawals(supabase: any, policy: RebalancePolicy)
     }
     resumed++;
     if (row.mode === "batch") continue; // the batcher takes it from 'queued'
-    const feeRate = await fetchFeeRateSatVb();
-    if (!feeRate) {
-      console.error("btc-onchain rebalance: resumed withdrawal waits for a fee rate", row.id);
-      continue;
-    }
     const limits = await withdrawalLimits(supabase);
     const freshUtxos = await gatherUtxos(supabase, c.accountPub);
     const { outcome } = await executeReservedWithdrawal(supabase, {
@@ -1831,7 +1909,8 @@ async function resumeAwaitingWithdrawals(supabase: any, policy: RebalancePolicy)
       toAddress: row.to_address,
       amountSats: Number(row.amount_sats),
       reservedFeeSats: Number(row.fee_sats),
-      feeRateSatVb: feeRate,
+      // Non-null here: instant mode fetched (and checked) it above.
+      feeRateSatVb: feeRate as number,
       utxos: freshUtxos,
       accountPriv: c.accountPriv,
       accountPub: c.accountPub,
@@ -1908,14 +1987,82 @@ async function proactiveTopups(supabase: any, policy: RebalancePolicy): Promise<
 }
 
 /**
+ * Stale-'reserved' reconciliation sweeper (audit D1): refund instant
+ * withdrawals whose execution died before broadcast (status still
+ * 'reserved', no txid recorded, untouched for 30 minutes — see
+ * isStaleReservedWithdrawal in btc-core). Rows WITH a txid are a
+ * broadcast of unknown outcome and are never auto-refunded; they are
+ * counted and logged for manual reconciliation. Runs on every
+ * process_rebalance tick, including when rebalancing itself is
+ * disabled — stranded user sats must not wait on a feature flag.
+ */
+const STALE_RESERVED_MS = 30 * 60_000;
+async function sweepStaleReservedWithdrawals(
+  supabase: any,
+): Promise<{ refunded: number; awaitingOps: number }> {
+  const cutoff = new Date(Date.now() - STALE_RESERVED_MS).toISOString();
+  const { data: rows, error } = await supabase
+    .from("btc_withdrawals")
+    .select("id, status, txid, updated_at")
+    .eq("status", "reserved")
+    .lt("updated_at", cutoff)
+    .order("updated_at", { ascending: true })
+    .limit(50);
+  if (error) {
+    console.error("btc-onchain: stale-reserved sweep read failed", error);
+    return { refunded: 0, awaitingOps: 0 };
+  }
+  let refunded = 0;
+  let awaitingOps = 0;
+  for (const row of rows ?? []) {
+    const stale = isStaleReservedWithdrawal(
+      {
+        status: row.status,
+        txid: row.txid ?? null,
+        updatedAtMs: Date.parse(row.updated_at),
+      },
+      Date.now(),
+      STALE_RESERVED_MS,
+    );
+    if (!stale) {
+      // Reserved + txid + old: broadcast outcome unresolved.
+      awaitingOps++;
+      console.error(
+        "CRITICAL: reserved withdrawal with txid awaiting manual reconciliation (do NOT auto-refund)",
+        row.id, row.txid,
+      );
+      continue;
+    }
+    const { error: refundErr } = await supabase.rpc("btc_fail_withdrawal", {
+      p_withdrawal_id: row.id,
+      p_error: "stale reserved withdrawal swept: execution never reached broadcast",
+    });
+    if (refundErr) {
+      console.error("btc-onchain: stale-reserved refund failed", row.id, refundErr);
+      awaitingOps++;
+    } else {
+      refunded++;
+      console.error("btc-onchain: stale reserved withdrawal refunded", row.id);
+    }
+  }
+  return { refunded, awaitingOps };
+}
+
+/**
  * One processor tick (cron btc-process-rebalance, every 5 minutes):
  * enforce the bounded wait, advance/start bridges, resume queued
  * on-chain sends, and request proactive top-ups.
  */
 async function processRebalance(supabase: any) {
+  const swept = await sweepStaleReservedWithdrawals(supabase);
   const policy = await rebalancePolicy(supabase);
   if (!policy.enabled) {
-    return json(200, { skipped: true, reason: "rebalance_disabled" });
+    return json(200, {
+      skipped: true,
+      reason: "rebalance_disabled",
+      stale_reserved_refunded: swept.refunded,
+      stale_reserved_awaiting_ops: swept.awaitingOps,
+    });
   }
   const now = Date.now();
   let timedOut = 0;
@@ -1975,6 +2122,8 @@ async function processRebalance(supabase: any) {
     bridges_completed: completed,
     withdrawals_resumed: resumed,
     topups_requested: topups,
+    stale_reserved_refunded: swept.refunded,
+    stale_reserved_awaiting_ops: swept.awaitingOps,
   });
 }
 
@@ -2989,29 +3138,101 @@ async function send(supabase: any, userId: string, body: any) {
  * reservation's fee is trued up via btc_adjust_withdrawal_fee
  * instead of failing a send the user already waited for.
  */
+type ReservedWithdrawalArgs = {
+  userId: string;
+  withdrawalId: string;
+  toAddress: string;
+  amountSats: number;
+  reservedFeeSats: number;
+  feeRateSatVb: number;
+  utxos: Utxo[];
+  accountPriv: any;
+  accountPub: any;
+  maxDailySats: number;
+  dayAgo: string;
+  adjustFeeOnMismatch: boolean;
+};
+type ReservedWithdrawalResult = {
+  outcome: "broadcast" | "verifying" | "failed" | "unrecorded";
+  response: Response;
+};
+
+/**
+ * Refund-on-failure wrapper (audit D1): the inner execution refunds
+ * explicitly on every KNOWN pre-broadcast failure, but an unexpected
+ * throw (the 2026-11-04 extraction left `recipient` undefined, so
+ * every instant send crashed here AFTER reserving) stranded the
+ * user's sats in 'reserved' with no refund and a 409 on retry. Any
+ * throw before the broadcast attempt is now refunded in full via
+ * btc_fail_withdrawal; a throw at/after broadcast is NEVER refunded
+ * (the transaction may be on the network) and surfaces as
+ * 'verifying' for manual reconciliation.
+ */
 async function executeReservedWithdrawal(
   supabase: any,
-  args: {
-    userId: string;
-    withdrawalId: string;
-    toAddress: string;
-    amountSats: number;
-    reservedFeeSats: number;
-    feeRateSatVb: number;
-    utxos: Utxo[];
-    accountPriv: any;
-    accountPub: any;
-    maxDailySats: number;
-    dayAgo: string;
-    adjustFeeOnMismatch: boolean;
-  },
-): Promise<{ outcome: "broadcast" | "verifying" | "failed" | "unrecorded"; response: Response }> {
+  args: ReservedWithdrawalArgs,
+): Promise<ReservedWithdrawalResult> {
+  const state = { broadcastAttempted: false };
+  try {
+    return await executeReservedWithdrawalInner(supabase, args, state);
+  } catch (e) {
+    if (state.broadcastAttempted) {
+      console.error(
+        "CRITICAL: reserved withdrawal threw at/after broadcast — left 'reserved' for reconciliation (do NOT refund)",
+        args.withdrawalId, e,
+      );
+      return { outcome: "verifying", response: json(202, {
+        error:
+          "Your withdrawal was sent to the network but its confirmation is delayed — it is being verified, do not retry",
+        withdrawal_id: args.withdrawalId,
+        status: "verifying",
+      }) };
+    }
+    console.error(
+      "btc-onchain: reserved withdrawal failed before broadcast — refunding",
+      args.withdrawalId, e,
+    );
+    const { error: refundErr } = await supabase.rpc("btc_fail_withdrawal", {
+      p_withdrawal_id: args.withdrawalId,
+      p_error: thrownMessage(e, "execution failed before broadcast").slice(0, 500),
+    });
+    if (refundErr) {
+      // The reservation could not be released (e.g. the row already
+      // left 'reserved'): never claim a refund that did not happen.
+      console.error(
+        "CRITICAL: pre-broadcast failure AND refund failed — withdrawal needs ops",
+        args.withdrawalId, refundErr,
+      );
+      return { outcome: "unrecorded", response: json(500, {
+        error: "Could not complete the withdrawal — support has been notified",
+        withdrawal_id: args.withdrawalId,
+      }) };
+    }
+    return { outcome: "failed", response: json(500, {
+      error: "Could not complete the withdrawal; your balance was refunded",
+    }) };
+  }
+}
+
+async function executeReservedWithdrawalInner(
+  supabase: any,
+  args: ReservedWithdrawalArgs,
+  state: { broadcastAttempted: boolean },
+): Promise<ReservedWithdrawalResult> {
   const {
     userId, withdrawalId, toAddress, amountSats, feeRateSatVb, utxos,
     accountPriv, accountPub, maxDailySats, dayAgo, adjustFeeOnMismatch,
   } = args;
   const feeRate = feeRateSatVb;
   let effectiveFeeSats = args.reservedFeeSats;
+  // The recipient script is derived HERE from the reserved row's
+  // address — never inherited from a caller's scope. (The verbatim
+  // extraction from send() originally referenced send()'s local
+  // `recipient`, which does not exist in this function: every
+  // instant send threw ReferenceError after reserving. Audit D1.)
+  // A row whose address no longer validates fails pre-broadcast and
+  // is refunded by the wrapper.
+  const recipient = validateMainnetAddress(toAddress);
   // Allocate the change index now that a withdrawal row exists.
   const { data: changeIdx, error: changeErr } = await supabase.rpc("btc_next_change_index");
   if (changeErr) {
@@ -3142,6 +3363,8 @@ async function executeReservedWithdrawal(
   // refunds happen only before this point, where non-broadcast is
   // proven by construction (reserve/build failures above).
   await markPoolUtxosSpent(supabase, reselection.selected);
+  // From here on a throw must never auto-refund (wrapper contract).
+  state.broadcastAttempted = true;
   const broadcast = await broadcastTx(built.hex, built.txid);
   if (broadcast.outcome === "unknown") {
     // The signed transaction MAY be on the network despite the ambiguous

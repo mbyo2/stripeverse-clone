@@ -2,13 +2,18 @@ import { getDefaultConfig, connectorsForWallets } from "@rainbow-me/rainbowkit";
 import { injectedWallet, coinbaseWallet } from "@rainbow-me/rainbowkit/wallets";
 import { createConfig, http } from "wagmi";
 import { mainnet, base, polygon, arbitrum, bsc, sepolia } from "wagmi/chains";
+import { isWalletConnectProjectIdUsable } from "./walletConnect";
 
 // WalletConnect Project ID is publishable (safe in client code).
 // Set VITE_WALLETCONNECT_PROJECT_ID in your .env to enable WalletConnect QR on mobile.
-// Get one at https://cloud.reown.com.
+// Get one at https://cloud.reown.com. When unset/placeholder, QR
+// pairing is simply not offered (audit D4) — no placeholder string
+// is ever shipped or shown to users.
 export const WALLETCONNECT_PROJECT_ID =
-  (import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined) ||
-  "REPLACE_WITH_WALLETCONNECT_PROJECT_ID";
+  (import.meta.env.VITE_WALLETCONNECT_PROJECT_ID as string | undefined) || "";
+
+export const walletConnectQrEnabled =
+  isWalletConnectProjectIdUsable(WALLETCONNECT_PROJECT_ID);
 
 export const SUPPORTED_CHAINS = [mainnet, base, polygon, arbitrum, bsc, sepolia] as const;
 
@@ -66,9 +71,7 @@ const transports = Object.fromEntries(
   SUPPORTED_CHAINS.map((c) => [c.id, http(CHAIN_RPCS[c.id])]),
 ) as any;
 
-const hasWalletConnectProjectId =
-  WALLETCONNECT_PROJECT_ID !== "REPLACE_WITH_WALLETCONNECT_PROJECT_ID" &&
-  WALLETCONNECT_PROJECT_ID.length >= 16;
+const hasWalletConnectProjectId = walletConnectQrEnabled;
 
 // With a real Reown project ID: full RainbowKit set incl. WalletConnect QR.
 // Without one, WalletConnect connectors error on connect (invalid projectId),
@@ -93,6 +96,9 @@ export const wagmiConfig = hasWalletConnectProjectId
             wallets: [injectedWallet, coinbaseWallet],
           },
         ],
-        { appName: "BMaGlass Pay", projectId: WALLETCONNECT_PROJECT_ID },
+        // Injected/Coinbase connectors don't use the WalletConnect
+        // relay; a neutral app id keeps the factory satisfied
+        // without shipping a placeholder project ID.
+        { appName: "BMaGlass Pay", projectId: "bmaglass-pay" },
       ),
     });
