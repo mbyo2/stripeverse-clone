@@ -88,8 +88,7 @@ export interface P2pOrder {
   cancel_reason: string | null;
   created_at: string;
   updated_at: string;
-  /** Proposed ratings contract (Stream E): absent until the
-   *  backend ships rate_counterparty — UI renders nothing then. */
+  /** Set by fetchOrder for completed orders (20261310 ratings). */
   ratings_enabled?: boolean;
   my_rating?: { stars: number; comment: string | null } | null;
 }
@@ -518,7 +517,23 @@ export async function fetchOrder(orderId: string): Promise<P2pOrder | null> {
     .eq("id", orderId)
     .maybeSingle();
   if (res.error) throw new Error(toUserFacingError(res.error.message, "We couldn't load this trade. Please try again."));
-  return (res.data as P2pOrder | null) ?? null;
+  const order = (res.data as P2pOrder | null) ?? null;
+  if (order && order.status === "completed") {
+    // Ratings backend (20261310 global_rate_order) is live with this
+    // release; surface my existing rating so the UI is immutable.
+    order.ratings_enabled = true;
+    const { data: auth } = await supabase.auth.getUser();
+    if (auth?.user) {
+      const mine = await db
+        .from("p2p_ratings")
+        .select("stars, comment")
+        .eq("order_id", orderId)
+        .eq("rater_id", auth.user.id)
+        .maybeSingle();
+      if (!mine.error && mine.data) order.my_rating = mine.data;
+    }
+  }
+  return order;
 }
 
 export async function fetchOrderClaim(orderId: string): Promise<P2pPaymentClaim | null> {

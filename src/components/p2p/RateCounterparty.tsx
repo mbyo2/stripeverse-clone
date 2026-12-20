@@ -15,7 +15,7 @@ import {
  * Post-trade star rating. PROPOSED backend contract (not live):
  * the order payload gains `ratings_enabled: boolean` and
  * `my_rating: { stars, comment } | null`, and the p2p edge
- * function gains { action: "rate_counterparty", order_id, stars,
+ * function gains { action: "global_rate_order", order_id, stars,
  * comment?, idempotency_key } — one rating per party per
  * completed order, immutable. Until the server advertises
  * ratings_enabled, this renders NOTHING (hide-unfinished): no
@@ -30,7 +30,7 @@ export default function RateCounterparty({ order }: { order: P2pOrder }) {
   const submit = useMutation({
     mutationFn: () =>
       p2pAction(
-        "rate_counterparty",
+        "global_rate_order",
         {
           order_id: order.id,
           stars,

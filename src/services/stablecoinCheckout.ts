@@ -27,7 +27,7 @@
 //       expiry_minutes, idempotency_key } → { request: ... }
 //   pos  { action: "stablecoin_request_status", request_id }
 //
-//   p2p  { action: "rate_counterparty", order_id, stars (1-5),
+//   p2p  { action: "global_rate_order", order_id, stars (1-5),
 //       comment?, idempotency_key }   (ratings; gated the same way
 //       via describe-style flag on the order payload — see
 //       fetchRatingCapability in p2pService additions)
