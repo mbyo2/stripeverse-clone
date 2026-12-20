@@ -184,7 +184,7 @@ describe("source pins: segregation / transfers / registration", () => {
 describe("source pins: USDT / EVM / billing / cards / env", () => {
   it("custodial USDT address hidden while deposits disabled (server + UI)", () => {
     const fn = read("../../supabase/functions/usdt-deposit-address/index.ts");
-    expect(fn).toContain("config.deposits_enabled ? familyAddresses");
+    expect(fn).toContain("config.deposits_enabled ? ensureUsdtDepositAddresses");
     expect(fn).toContain("not_enabled");
     const card = read("../../src/components/wallet/CustodialUsdtCard.tsx");
     expect(card).toContain("info.config.deposits_enabled && address && chain");

@@ -19,7 +19,8 @@ export function SdkDocs() {
           <pre className="bg-muted p-4 rounded-lg overflow-x-auto mt-2">{`import { BMaGlass } from "@bmaglass/sdk";
 const client = new BMaGlass({ apiKey: "bmg_sandbox_…" });
 const wallets = await client.wallets.list();
-const quote = await client.bitcoin.quote({ side: "buy", amount_zmw: 100 });`}</pre>
+const quote = await client.bitcoin.quote({ side: "buy", amount_zmw: 100 });
+const usdt = await client.stablecoins.get(); // gates + balance (stablecoins:read)`}</pre>
         </div>
         <div>
           <p className="font-medium">Python <Badge variant="outline">bmaglass-sdk v1.0.0 · sdk/python</Badge></p>
@@ -46,9 +47,14 @@ final client = BMaGlass(apiKey: 'bmg_sandbox_…');
 final wallets = await client.wallets();`}</pre>
         </div>
         <p className="text-muted-foreground">
-          All five SDKs: typed clients for every shipped endpoint (including GET /settings and
+          All five SDKs: typed clients for the shipped endpoints (including GET /settings and
           payment-link Bitcoin attempts), typed errors (with status + code, e.g. test_mode_read_only),
-          and a webhook signature verification helper.
+          and a webhook signature verification helper (t/v1 scheme with the 5-minute replay window).
+          Custodial USDT stablecoins (<code>client.stablecoins</code>) ship in the TypeScript and
+          Python SDKs; PHP, React Native and Flutter call the same REST endpoints for now.
+          Stablecoins are USDT only (no USDC), production-only for money movement, and gated:
+          until the pool is configured/funded and each operation enabled, calls answer
+          409 not_configured/not_enabled — the SDKs surface that typed error, never a fake balance.
         </p>
       </CardContent>
     </Card>

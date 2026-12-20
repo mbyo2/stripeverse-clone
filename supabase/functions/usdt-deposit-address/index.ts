@@ -19,75 +19,15 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import {
-  deriveEvmDepositAddress,
-  deriveTronDepositAddress,
-} from "../_shared/usdt-core.ts";
-import {
   adminClient,
   chainMeta,
   corsHeaders,
+  ensureUsdtDepositAddresses,
   evmXpubConfigured,
   json,
   loadUsdtConfig,
   tronXpubConfigured,
 } from "../_shared/usdt-server.ts";
-
-async function familyAddresses(
-  admin: ReturnType<typeof adminClient>,
-  userId: string,
-  family: "evm" | "tron",
-) {
-  const xpub = (Deno.env.get(
-    family === "evm" ? "USDT_EVM_XPUB" : "USDT_TRON_XPUB",
-  ) ?? "").trim();
-  if (!xpub) {
-    return {
-      status: "not_configured",
-      message:
-        "USDT deposits on this network are not configured yet. No address has been generated.",
-      addresses: [],
-    };
-  }
-  // Existing assignment first (stable address per user per family).
-  const { data: existing } = await admin
-    .from("usdt_deposit_addresses")
-    .select("chain, address, derivation_index")
-    .eq("user_id", userId)
-    .eq("family", family)
-    .order("chain");
-  if (existing?.length) {
-    return { status: "ready", addresses: existing };
-  }
-  // Allocate the next derivation index and derive. The unique
-  // constraints make concurrent first-requests safe: the loser gets a
-  // conflict and re-reads the winner's assignment.
-  const { data: index, error: indexError } = await admin.rpc(
-    "usdt_next_derivation_index",
-    { p_family: family },
-  );
-  if (indexError) throw new Error("Could not allocate a deposit address.");
-  const derivationIndex = Number(index);
-  const address = family === "evm"
-    ? deriveEvmDepositAddress(xpub, derivationIndex)
-    : deriveTronDepositAddress(xpub, derivationIndex);
-  const { data, error } = await admin.rpc("usdt_assign_deposit_address", {
-    p_user_id: userId,
-    p_family: family,
-    p_address: address,
-    p_derivation_index: derivationIndex,
-  });
-  if (error) {
-    const { data: retry } = await admin
-      .from("usdt_deposit_addresses")
-      .select("chain, address, derivation_index")
-      .eq("user_id", userId)
-      .eq("family", family)
-      .order("chain");
-    if (retry?.length) return { status: "ready", addresses: retry };
-    throw new Error("Could not assign a deposit address.");
-  }
-  return { status: "ready", addresses: data };
-}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -106,8 +46,8 @@ serve(async (req) => {
       addresses: [],
     };
     const [evm, tron, account] = await Promise.all([
-      config.deposits_enabled ? familyAddresses(admin, user.id, "evm") : Promise.resolve(notEnabled),
-      config.deposits_enabled ? familyAddresses(admin, user.id, "tron") : Promise.resolve(notEnabled),
+      config.deposits_enabled ? ensureUsdtDepositAddresses(admin, user.id, "evm") : Promise.resolve(notEnabled),
+      config.deposits_enabled ? ensureUsdtDepositAddresses(admin, user.id, "tron") : Promise.resolve(notEnabled),
       admin
         .from("usdt_accounts")
         .select("balance_micro, reserved_micro")

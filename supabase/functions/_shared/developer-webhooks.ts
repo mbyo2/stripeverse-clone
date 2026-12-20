@@ -44,6 +44,16 @@ export const KNOWN_DEVELOPER_EVENTS = [
   "invoice.created",
   "invoice.paid",
   "mobile_money.collection.completed",
+  // Custodial stablecoin (USDT) lifecycle (stream F, 2026-12-20).
+  // deposit.credited: watcher credited a confirmed deposit exactly
+  // once. withdrawal.queued: a withdrawal reserved + queued (app or
+  // API). withdrawal.confirmed/failed: admin recorded the broadcast
+  // outcome. convert.completed: an atomic convert executed.
+  "stablecoin.deposit.credited",
+  "stablecoin.withdrawal.queued",
+  "stablecoin.withdrawal.confirmed",
+  "stablecoin.withdrawal.failed",
+  "stablecoin.convert.completed",
   "webhook.test",
 ];
 
@@ -338,4 +348,44 @@ export async function dispatchPaymentLinkPaid(
       .then(() => {}, () => {});
     throw e;
   }
+}
+
+/**
+ * Claim an exactly-once developer-event announcement in
+ * public.developer_event_dispatches. Returns true only for the first
+ * caller; a 23505 conflict (already announced) and any other claim
+ * error both return false — fail closed, a missed event beats a
+ * duplicate for accounting consumers. Money has already moved by the
+ * time emitters call this; the event is best-effort on top.
+ */
+export async function claimEventDispatch(
+  db: Db,
+  eventKey: string,
+  userId: string,
+): Promise<boolean> {
+  const { error } = await db
+    .from("developer_event_dispatches")
+    .insert({ event_key: eventKey, user_id: userId });
+  if (!error) return true;
+  if ((error as { code?: string }).code !== "23505") {
+    console.error("event dispatch claim failed:", error.message ?? error);
+  }
+  return false;
+}
+
+/** Claim + dispatch a stablecoin lifecycle event exactly once.
+ *  Production only: sandbox keys never create real stablecoin
+ *  objects, so there is no sandbox variant of these events. */
+export async function dispatchStablecoinEvent(
+  db: Db,
+  userId: string,
+  eventType: string,
+  // deno-lint-ignore no-explicit-any
+  data: any,
+  anchorId: string,
+): Promise<boolean> {
+  const claimed = await claimEventDispatch(db, `${eventType}:${anchorId}`, userId);
+  if (!claimed) return false;
+  await dispatchEvent(db, userId, eventType, data, "live").catch(() => []);
+  return true;
 }

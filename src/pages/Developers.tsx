@@ -27,6 +27,11 @@ const ENDPOINTS = [
   { method: "GET", path: "/bitcoin/balance", scope: "bitcoin:read", desc: "Custodial Bitcoin balance (sats)" },
   { method: "GET", path: "/bitcoin/deposit-address", scope: "bitcoin:read", desc: "The custodial deposit address already issued to your account in the app" },
   { method: "POST", path: "/bitcoin/quote", scope: "bitcoin:read", desc: "60-second BTC buy/sell quote at the app's 1.5% fee — quote only, execution stays in the app" },
+  { method: "GET", path: "/stablecoins", scope: "stablecoins:read", desc: "Custodial USDT balance, chains, limits and gate state (sandbox: simulated-empty)" },
+  { method: "GET", path: "/stablecoins/deposit-address", scope: "stablecoins:deposit", desc: "USDT deposit address(es) — production keys only, only while deposits are enabled" },
+  { method: "POST", path: "/stablecoins/withdrawals", scope: "stablecoins:withdraw", desc: "Queue a USDT withdrawal for admin approval — live keys only, KYC, Idempotency-Key REQUIRED" },
+  { method: "POST", path: "/stablecoins/convert/quote", scope: "stablecoins:convert", desc: "Live BTC/USDT/USD/ZMW convert quote" },
+  { method: "POST", path: "/stablecoins/convert", scope: "stablecoins:convert", desc: "Execute an atomic convert — live keys only, KYC, Idempotency-Key REQUIRED" },
   { method: "GET", path: "/webhooks", scope: "webhooks:read", desc: "List your webhook endpoints (secrets are never returned)" },
   { method: "POST", path: "/webhooks", scope: "webhooks:write", desc: "Register an HTTPS webhook endpoint — signing secret shown once" },
   { method: "DELETE", path: "/webhooks/{id}", scope: "webhooks:write", desc: "Deactivate a webhook endpoint" },
@@ -34,7 +39,7 @@ const ENDPOINTS = [
   { method: "GET", path: "/webhook-deliveries", scope: "webhooks:read", desc: "Delivery log: status, HTTP response and error per attempt" },
 ];
 
-const EVENTS = ["transaction.completed", "payment_link.created", "payment_link.paid", "invoice.created", "invoice.paid", "mobile_money.collection.completed", "webhook.test"];
+const EVENTS = ["transaction.completed", "payment_link.created", "payment_link.paid", "invoice.created", "invoice.paid", "mobile_money.collection.completed", "stablecoin.deposit.credited", "stablecoin.withdrawal.queued", "stablecoin.withdrawal.confirmed", "stablecoin.withdrawal.failed", "stablecoin.convert.completed", "webhook.test"];
 
 export default function Developers() {
   return (

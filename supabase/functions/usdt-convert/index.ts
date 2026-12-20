@@ -19,6 +19,7 @@ import {
   assertAccountNotFrozen,
 } from "../_shared/account-freeze.ts";
 import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
+import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
 import {
   ASSET_DECIMALS,
   type ConvertAsset,
@@ -145,6 +146,11 @@ serve(async (req) => {
       p_idempotency_key: body.idempotency_key,
     });
     if (error) throwRpcError(error, "Conversion failed.");
+    if (data?.id && !data.idempotent_replay) {
+      await dispatchStablecoinEvent(admin, user.id, "stablecoin.convert.completed", {
+        convert_id: data.id, ...quote, source: "app",
+      }, data.id);
+    }
     return json({ ...data, quote });
   } catch (e) {
     return json(

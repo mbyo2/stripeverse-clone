@@ -17,9 +17,12 @@
 // mode column keeps its historical 'test' | 'live' values.)
 //
 // Scopes: least-privilege allowlist (see _shared/connector-config.ts).
-// No issuable scope can withdraw, pay out, change a settlement
-// destination, change the business country, or manage keys. A request
-// naming any other scope is refused whole — never silently trimmed.
+// No issuable scope can change a settlement destination, change the
+// business country, or manage keys. Money scopes (transfers:write,
+// stablecoins:convert, stablecoins:withdraw) are never in the
+// default set; a stablecoin withdrawal queued by API key still
+// needs admin approval + CEO hot-wallet signing. A request naming
+// any other scope is refused whole — never silently trimmed.
 //
 // Auth: user JWT required. Keys are scoped to the authenticated user.
 
@@ -129,7 +132,7 @@ serve(async (req) => {
     if (rejected.length > 0) {
       return json(400, {
         error: "scope_not_available",
-        message: `These scopes can't be issued: ${rejected.join(", ")}. API keys can never withdraw, pay out, change settlement details or manage other keys.`,
+        message: `These scopes can't be issued: ${rejected.join(", ")}. API keys can never change settlement details or manage other keys; money scopes must be requested explicitly.`,
       });
     }
 
