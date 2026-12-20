@@ -192,7 +192,7 @@ describe("edge/client wiring pins", () => {
 
   it("usdt-withdraw classifies destination and caps idempotency key", () => {
     const fn = read("supabase/functions/usdt-withdraw/index.ts");
-    expect(fn).toContain("classifyDestination");
+    expect(fn).toContain("classifyStableDestination(asset, chainId, toAddress)");
     expect(fn).toContain("idempotency_key.length > 128");
     expect(fn).toContain("Maximum withdrawal is");
     // KYC + freeze stay in the edge path too (defense in depth).

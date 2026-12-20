@@ -999,16 +999,20 @@ export function isUsableAccountXpub(raw: string | null | undefined): boolean {
 // ---------------------------------------------------------------------------
 // Stablecoin registry beyond custodial USDT. STATUS IS THE CONTRACT:
 //   live_watch  — watcher credits it today (USDT on the 6 chains above)
+//   gated       — watcher/pool/withdraw loop built (USDC EVM, stream
+//                 B 2026-12-20) but the per-asset custodial flag is
+//                 OFF; nothing is credited or offered until the CEO
+//                 enables it with XPUB + float in place
 //   planned     — same EVM deposit address can receive it; needs the
 //                 asset column + watcher contract loop + separate pool
-//                 accounting before any UI may offer it (USDC EVM)
+//                 accounting before any UI may offer it
 //   blocked     — no watch-only derivation exists (Solana, see below)
 //   unsupported — issuer discontinued it (USDC on Tron, Circle 2024-02)
 // Nothing here enables anything; flags stay off until CEO inputs land.
 // ---------------------------------------------------------------------------
 
 export type StablecoinAsset = "USDT" | "USDC";
-export type StablecoinStatus = "live_watch" | "planned" | "blocked" | "unsupported";
+export type StablecoinStatus = "live_watch" | "gated" | "planned" | "blocked" | "unsupported";
 
 export interface StablecoinDeployment {
   asset: StablecoinAsset;
@@ -1032,11 +1036,11 @@ export const STABLECOIN_DEPLOYMENTS: StablecoinDeployment[] = [
   })),
   // USDC EVM contracts already in repo src/lib/web3/wagmiConfig.ts
   // (non-custodial surface); decimals 6 except Binance-Peg BSC 18.
-  { asset: "USDC", chain: "ethereum", contract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6, deployment: "Circle native USDC", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
-  { asset: "USDC", chain: "base", contract: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6, deployment: "Circle native USDC", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
-  { asset: "USDC", chain: "polygon", contract: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", decimals: 6, deployment: "Circle native USDC (PoS)", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
-  { asset: "USDC", chain: "arbitrum", contract: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", decimals: 6, deployment: "Circle native USDC", status: "planned", note: "Same deposit address; needs asset-aware watcher/pool." },
-  { asset: "USDC", chain: "bsc", contract: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", decimals: 18, deployment: "Binance-Peg USDC (Binance-issued, not Circle)", status: "planned", note: "18 decimals; label honestly, never as Circle USDC." },
+  { asset: "USDC", chain: "ethereum", contract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6, deployment: "Circle native USDC", status: "gated", note: "Same deposit address; watcher/pool built, usdc_deposits_enabled flag off." },
+  { asset: "USDC", chain: "base", contract: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6, deployment: "Circle native USDC", status: "gated", note: "Same deposit address; watcher/pool built, usdc_deposits_enabled flag off." },
+  { asset: "USDC", chain: "polygon", contract: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", decimals: 6, deployment: "Circle native USDC (PoS)", status: "gated", note: "Same deposit address; watcher/pool built, usdc_deposits_enabled flag off." },
+  { asset: "USDC", chain: "arbitrum", contract: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", decimals: 6, deployment: "Circle native USDC", status: "gated", note: "Same deposit address; watcher/pool built, usdc_deposits_enabled flag off." },
+  { asset: "USDC", chain: "bsc", contract: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", decimals: 18, deployment: "Binance-Peg USDC (Binance-issued, not Circle)", status: "gated", note: "18 decimals; label honestly, never as Circle USDC. Flag off." },
   { asset: "USDC", chain: "tron", contract: null, decimals: 6, deployment: "Discontinued by Circle 2024-02-21", status: "unsupported", note: "No issuer-supported USDC on Tron; never offer it." },
   // Solana: ed25519 SLIP-0010 derivation is hardened-only, so there is
   // NO watch-only xpub -> per-user address derivation. Options are a

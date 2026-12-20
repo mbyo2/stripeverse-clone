@@ -1,11 +1,12 @@
-// usdt-withdraw: user-facing custodial USDT withdrawals.
+// usdt-withdraw: user-facing custodial USDT + USDC (EVM) withdrawals.
 // Reserve-first + queued (see migration 20261284): the balance is
 // reserved at request time, an admin approves, the CEO hot-wallet
 // signer broadcasts, settlement posts on confirmation. When the
 // observed pool cannot cover a withdrawal it queues as queued_pool —
 // honestly labelled and cancellable — never silently promised.
 //
-// POST { action: "create", chain, to_address, amount, idempotency_key }
+// POST { action: "create", asset?, chain, to_address, amount,
+//        idempotency_key }   asset defaults USDT; USDC is EVM-only
 // POST { action: "cancel", withdrawal_id }
 // POST { action: "list" }
 // Auth: user JWT. KYC verified + account not frozen for create.
@@ -19,16 +20,19 @@ import {
 import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
 import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
 import {
-  classifyDestination,
   formatMicroUsdt,
   parseUsdtAmount,
-  usdtChain,
 } from "../_shared/usdt-core.ts";
+import {
+  classifyStableDestination,
+  stableChainView,
+} from "../_shared/stablecoin-sweep-core.ts";
 import {
   adminClient,
   assertKycVerified,
   corsHeaders,
   json,
+  loadStableConfig,
   loadUsdtConfig,
 } from "../_shared/usdt-server.ts";
 
@@ -42,6 +46,9 @@ const CRAFTED = [
   "That looks like a Bitcoin address",
   "That is the zero address",
   "That is the USDT contract address itself",
+  "That is the USDC contract address itself",
+  "USDC on Tron (TRC-20) is not supported",
+  "Unknown asset.",
   "Enter a destination address.",
   "Maximum withdrawal is",
   "idempotency_key must be a string of at least 8 characters",
@@ -65,7 +72,7 @@ serve(async (req) => {
       const { data } = await admin
         .from("usdt_withdrawals")
         .select(
-          "id, chain, to_address, amount_micro, fee_micro, status, pool_covered, tx_hash, created_at, decided_at, broadcast_at, confirmed_at",
+          "id, asset, chain, to_address, amount_micro, fee_micro, status, pool_covered, tx_hash, created_at, decided_at, broadcast_at, confirmed_at",
         )
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
@@ -84,10 +91,16 @@ serve(async (req) => {
     }
 
     if (action === "create") {
-      const chain = usdtChain(String(body?.chain ?? ""));
-      if (!chain) throw new Error("Unknown network.");
+      const asset = String(body?.asset ?? "USDT").trim().toUpperCase();
+      if (asset !== "USDT" && asset !== "USDC") {
+        throw new Error("Unknown asset.");
+      }
+      const chainId = String(body?.chain ?? "");
+      const view = stableChainView(asset, chainId);
+      if (!view.ok) throw new Error(view.error);
+      const chain = view.chain;
       const toAddress = String(body?.to_address ?? "").trim();
-      const verdict = classifyDestination(chain, toAddress);
+      const verdict = classifyStableDestination(asset, chainId, toAddress);
       if (!verdict.ok) {
         throw new Error(
           verdict.error ??
@@ -105,17 +118,26 @@ serve(async (req) => {
           "idempotency_key must be a string of at least 8 characters",
         );
       }
-      const config = await loadUsdtConfig(admin);
+      const config = asset === "USDC"
+        ? await (async () => {
+          const c = await loadStableConfig(admin);
+          return {
+            withdrawals_enabled: c.usdc_withdrawals_enabled,
+            min_withdraw_micro: c.usdc_min_withdraw_micro,
+            max_withdraw_micro: c.usdc_max_withdraw_micro,
+          };
+        })()
+        : await loadUsdtConfig(admin);
       if (!config.withdrawals_enabled) {
         return json({
           status: "not_enabled",
           error:
-            "USDT withdrawals are not enabled yet. Your balance is safe and visible; withdrawals open once the pool is funded.",
+            `${asset} withdrawals are not enabled yet. Your balance is safe and visible; withdrawals open once the pool is funded.`,
         }, 409);
       }
       if (parsed.micro < BigInt(config.min_withdraw_micro)) {
         throw new Error(
-          `Minimum withdrawal is ${formatMicroUsdt(BigInt(config.min_withdraw_micro))} USDT.`,
+          `Minimum withdrawal is ${formatMicroUsdt(BigInt(config.min_withdraw_micro))} ${asset}.`,
         );
       }
       if (
@@ -123,7 +145,7 @@ serve(async (req) => {
         parsed.micro > BigInt(config.max_withdraw_micro)
       ) {
         throw new Error(
-          `Maximum withdrawal is ${formatMicroUsdt(BigInt(config.max_withdraw_micro))} USDT.`,
+          `Maximum withdrawal is ${formatMicroUsdt(BigInt(config.max_withdraw_micro))} ${asset}.`,
         );
       }
       await assertAccountNotFrozen(admin, user.id);
@@ -134,11 +156,12 @@ serve(async (req) => {
         p_to_address: toAddress,
         p_amount_micro: parsed.micro.toString(),
         p_idempotency_key: body.idempotency_key,
+        p_asset: asset,
       });
       if (error) throwRpcError(error, "Withdrawal could not be queued.");
       if (data?.id && !data.idempotent_replay) {
         await dispatchStablecoinEvent(admin, user.id, "stablecoin.withdrawal.queued", {
-          withdrawal_id: data.id, chain: chain.id, to_address: toAddress,
+          withdrawal_id: data.id, asset, chain: chain.id, to_address: toAddress,
           amount_micro: Number(data.amount_micro), fee_micro: Number(data.fee_micro),
           status: data.status, pool_covered: !!data.pool_covered, source: "app",
         }, data.id);

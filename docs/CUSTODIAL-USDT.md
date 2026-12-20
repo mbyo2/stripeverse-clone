@@ -1,9 +1,12 @@
-# Custodial stablecoins (USDT now, USDC planned) — custody & watcher runbook
+# Custodial stablecoins (USDT + USDC EVM) — custody & watcher runbook
 
 Status 2026-12-20: **built, disabled.** `usdt_config` deposits /
 withdrawals / convert stay **false** until the CEO inputs below land
 and the enablement checklist is signed off. Nothing in this document
-or in migration `20261294` enables anything.
+or in migrations `20261294`/`20261299` enables anything. USDC
+(EVM) watcher/withdraw loop + unsigned sweep queue landed in
+`20261299` (stream B): `stable_config.usdc_deposits_enabled` /
+`usdc_withdrawals_enabled` default **false**.
 
 ## Custody model (no private keys on the server, ever)
 
@@ -64,37 +67,62 @@ Deposit addresses accumulate funds until swept to hot. A sweep costs
 native gas on that chain, paid from the gas float
 (`stablecoin_gas_float`, reserved at plan time, settled at confirm):
 
-1. Plan (`stablecoin_plan_sweep`, idempotency key per address/batch):
-   refuses when the gas float cannot cover the estimate. Planner
-   rule (`planSweeps`): sweep only when balance ≥ max($50 default
+EVM sweeps and withdrawal payouts go through the **offline-sign
+queue** (`stablecoin_sweeps`, migration 20261299; admin actions
+`sweep_create/approve/build_unsigned/broadcast/settle/abandon` in
+`usdt-admin`). The order is the security property:
+
+1. **Create** (`stable_sweep_create`, super_admin): kind is
+   `deposit_to_hot` | `hot_to_cold` | `cold_to_hot` | `withdrawal`.
+   Route discipline is enforced in SQL: deposit sweeps land in the
+   configured hot wallet only, `hot_to_cold` lands in cold only,
+   withdrawals leave from hot and must match an approved withdrawal
+   exactly. One live queue row per withdrawal. Planner rule
+   (`planSweeps`): sweep only when balance ≥ max($50 default
    threshold, 20× gas cost) — gas never eats >5% of a sweep; dust
    defers and aggregates, it is never stranded silently.
-2. Fund gas to the deposit address if needed (EVM: native coin;
-   Tron: TRX for energy/bandwidth, or delegate energy from hot).
-3. CEO signer sends the token transfer deposit→hot from the offline
-   seed at path `0/<derivation_index>`; record `broadcast` + tx hash.
-4. Watcher/admin confirms on-chain; `confirm` settles actual gas and
-   releases the unused reservation. `fail`/`cancel` release it all.
+2. **Approve** (`sweep_approve`): edge estimates gas live
+   (`eth_estimateGas` + fee data + source native balance;
+   `assessGas` refuses zero/absurd estimates, unknown balance, or a
+   source that cannot pay worst-case gas). SQL reserves the estimate
+   against a **fresh** (≤30 min) gas-float observation.
+3. **Build unsigned** (`sweep_build_unsigned`): server builds the
+   ERC-20 transfer tx (EIP-1559; BSC legacy EIP-155), attaches it
+   fingerprint-bound (`extensions.digest` recomputed in SQL;
+   24h expiry). A fresh deposit address holds no native gas — fund
+   gas from hot first (manual CEO hot-wallet send), then build;
+   the builder refuses until the source can pay gas.
+4. **CEO signs offline** (hardware/air-gapped; deposit sweeps at
+   `0/<derivation_index>` from the deposit seed, hot/cold moves from
+   their own keys), broadcasts the signed tx, admin records the
+   hash (`sweep_broadcast`; withdrawal rows move to `broadcast` in
+   the same transaction).
+5. **Settle** (`sweep_settle`): edge verifies the **exact** transfer
+   (contract/from/to/base units) in the receipt before SQL settles
+   gas and, for withdrawals, the ledger. `fail`/`cancel`/`expire`
+   release the gas reservation; a broadcast withdrawal that fails
+   on-chain refunds through the withdrawal fail path.
 
-There is **no unsigned-transaction builder yet** — step 3 is manual
-in the CEO wallet today. Building one (EVM + Tron) is the next
-custody build item before volume; do not improvise signing on the
-server to fill the gap.
+Tron is **not** in this queue (different signing format): Tron
+withdrawals keep the manual CEO-signer + record-hash flow. The
+legacy `stablecoin_plan_sweep` / unverified
+`stablecoin_sweep_transition` broadcast/confirm paths are retired.
 
 ## Asset / chain feasibility (Binance-like surface)
 
 | Asset | Tron | Ethereum | BSC | Polygon | Base | Arbitrum | Solana |
 |---|---|---|---|---|---|---|---|
 | USDT | live-watch¹ | live-watch¹ | live-watch¹ (Binance-Peg, 18dp) | live-watch¹ (USDT0) | live-watch¹ (bridged) | live-watch¹ (USDT0) | **blocked** |
-| USDC | **unsupported**² | planned³ | planned³ (Binance-Peg, 18dp) | planned³ | planned³ | planned³ | **blocked** |
+| USDC | **unsupported**² | gated³ | gated³ (Binance-Peg, 18dp) | gated³ | gated³ | gated³ | **blocked** |
 
 ¹ Code-complete, flags off until CEO inputs. ² Circle discontinued
-USDC on Tron 2024-02-21 — never offer it. ³ Same deposit addresses
-and XPUBs; needs the asset-aware watcher loop + per-asset pool
-accounting (schema `asset` column landed in 20261294) before any UI
+USDC on Tron 2024-02-21 — never offer it, never credit the legacy
+contract. ³ Same deposit addresses and XPUBs; watcher loop,
+per-asset pool/ledger/withdraw accounting landed in 20261299, flags
+off — UI may offer USDC only after the enablement sequence below
 may offer USDC. Registry of record: `STABLECOIN_DEPLOYMENTS` in
 `supabase/functions/_shared/usdt-core.ts` — status field is the
-contract; UI must not render `planned`/`blocked` as available.
+contract; UI must not render `gated`/`blocked` as available.
 
 **Solana is blocked on custody design, not effort:** ed25519
 (SLIP-0010) derivation is hardened-only, so there is no watch-only
@@ -105,10 +133,13 @@ required; mints pinned in the registry (USDT
 `Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB`, USDC
 `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, both 6dp).
 
-Wrong-asset deposits (e.g. USDC sent to a USDT-labelled EVM address)
-land at the same address and are recoverable by the seed holder, but
-are **not credited** until USDC watching ships — support copy must
-say so.
+USDC sent to a deposit address while `usdc_deposits_enabled` is
+off is **not scanned or credited**; it sits at the address. Before
+enabling, set the USDC scan cursor per chain
+(`stable_set_watcher_cursor`) to a block before any such deposit
+could have arrived — enabling then backfills progressively and
+credits exactly once. Support copy must say deposits are credited
+only for enabled asset/network pairs.
 
 ## Exact CEO inputs to enable (per chain)
 
@@ -138,8 +169,14 @@ Also before enabling: per-chain withdraw fee > 0 (admin panel),
 reviewed per chain, and a $1 test deposit + sweep + withdrawal
 round-trip on Tron and one EVM chain with QA accounts, purged after.
 
-USDC later needs **no new keys** — same XPUBs/addresses — only the
-watcher asset loop, per-asset float (same table shape), and UI.
+USDC needs **no new keys** — same XPUBs/addresses. Per chain it
+needs its own hot/cold addresses + withdraw fee in
+`stable_asset_pools` (admin `set_hot_wallet`/`set_cold_wallet`/
+`set_fee` with `asset: "USDC"`), USDC float + gas, the scan cursor
+set, then `usdc_deposits_enabled` / `usdc_withdrawals_enabled`
+flipped via `update_config` with `ack_xpub_and_float: true`
+(super_admin; edge preconditions re-check XPUB/pool readiness).
+UI offering USDC is a separate frontend build.
 Solana needs the custody decision above plus ~2 SOL gas float if the
 treasury+memo route is chosen.
 

@@ -1,4 +1,5 @@
-// usdt-watcher: scans assigned custodial USDT deposit addresses on
+// usdt-watcher: scans assigned custodial USDT + USDC (EVM, flag-gated)
+// deposit addresses on
 // public chain APIs and credits confirmed deposits exactly once via
 // usdt_credit_deposit (idempotent journal). Also refreshes per-chain
 // pool observations (hot wallet vs unswept deposit-address balances,
@@ -38,6 +39,11 @@ import {
 } from "../_shared/usdt-core.ts";
 import { dispatchStablecoinEvent } from "../_shared/developer-webhooks.ts";
 import {
+  stableChainView,
+  USDC_EVM_CHAIN_IDS,
+  type StablecoinAsset,
+} from "../_shared/stablecoin-sweep-core.ts";
+import {
   adminClient,
   corsHeaders,
   evmBlockHash,
@@ -48,6 +54,7 @@ import {
   evmTxCanonical,
   evmUsdtBalanceMicro,
   json,
+  loadStableConfig,
   tronIncomingUsdt,
   tronNativeBalance,
   tronNativeBalanceSun,
@@ -91,6 +98,7 @@ async function recordAndMaybeCredit(
   admin: Admin,
   deposit: {
     userId: string;
+    asset: StablecoinAsset;
     chain: UsdtChain;
     address: string;
     txHash: string;
@@ -118,7 +126,7 @@ async function recordAndMaybeCredit(
     p_required_confirmations: required,
     p_block_number: deposit.blockNumber,
     p_block_hash: deposit.blockHash,
-    p_asset: "USDT",
+    p_asset: deposit.asset,
   });
   if (error || !data?.id) {
     console.error("usdt_record_deposit failed", deposit.chain.id, error);
@@ -163,11 +171,16 @@ async function recordAndMaybeCredit(
 }
 
 /** Re-check detected (uncredited) deposits for disappearance/reorg. */
-async function recheckDetected(admin: Admin, chain: UsdtChain): Promise<number> {
+async function recheckDetected(
+  admin: Admin,
+  chain: UsdtChain,
+  asset: StablecoinAsset = "USDT",
+): Promise<number> {
   const { data: pending } = await admin
     .from("usdt_deposits")
     .select("id, tx_hash, status")
     .eq("chain", chain.id)
+    .eq("asset", asset)
     .eq("status", "detected")
     .order("created_at")
     .limit(100);
@@ -189,12 +202,16 @@ async function recheckDetected(admin: Admin, chain: UsdtChain): Promise<number> 
  *  (claim in developer_event_dispatches; rescans stay silent). */
 async function announceDepositCredited(
   admin: Admin,
-  deposit: { userId: string; chain: UsdtChain; txHash: string; from: string },
+  deposit: {
+    userId: string; asset: StablecoinAsset; chain: UsdtChain;
+    txHash: string; from: string;
+  },
   depositId: string,
   amountMicro: bigint,
 ): Promise<void> {
   await dispatchStablecoinEvent(admin, deposit.userId, "stablecoin.deposit.credited", {
-    deposit_id: depositId, chain: deposit.chain.id, tx_hash: deposit.txHash,
+    deposit_id: depositId, asset: deposit.asset, chain: deposit.chain.id,
+    tx_hash: deposit.txHash,
     from_address: deposit.from, amount_micro: Number(amountMicro),
   }, depositId).catch(() => false);
 }
@@ -203,15 +220,17 @@ async function scanEvmChain(
   admin: Admin,
   chain: UsdtChain,
   userId: string | null,
+  asset: StablecoinAsset = "USDT",
 ): Promise<Record<string, unknown>> {
   const addresses = await allDepositAddresses(admin, chain.id, userId);
-  if (!addresses.length) return { chain: chain.id, addresses: 0 };
+  if (!addresses.length) return { asset, chain: chain.id, addresses: 0 };
 
   const tip = await evmBlockNumber(chain);
   const { data: state } = await admin
     .from("usdt_watcher_state")
     .select("last_scanned_block")
     .eq("chain", chain.id)
+    .eq("asset", asset)
     .maybeSingle();
   const cursor = Number(state?.last_scanned_block ?? 0);
   // User-triggered: bounded lookback. Cron: resume from cursor; a
@@ -256,6 +275,7 @@ async function scanEvmChain(
       }
       const outcome = await recordAndMaybeCredit(admin, {
         userId: owner,
+        asset,
         chain,
         address: log.to,
         txHash: log.txHash,
@@ -276,6 +296,7 @@ async function scanEvmChain(
   if (!userId) {
     await admin.from("usdt_watcher_state").upsert({
       chain: chain.id,
+      asset,
       // Rewind by confirmation depth so pending deposits keep being
       // re-observed; when lagging, advance only to what was scanned.
       last_scanned_block: lagging
@@ -283,9 +304,10 @@ async function scanEvmChain(
         : Math.max(tip - chain.requiredConfirmations - 5, 0),
       updated_at: new Date().toISOString(),
     });
-    reorged += await recheckDetected(admin, chain);
+    reorged += await recheckDetected(admin, chain, asset);
   }
   return {
+    asset,
     chain: chain.id,
     addresses: addresses.length,
     tip,
@@ -321,6 +343,7 @@ async function scanTron(
         : 0;
       const outcome = await recordAndMaybeCredit(admin, {
         userId: row.user_id,
+        asset: "USDT",
         chain,
         address: row.address,
         txHash: tx.txHash,
@@ -430,6 +453,76 @@ async function refreshPools(admin: Admin): Promise<Record<string, unknown>[]> {
       gas_asset: chain.gasAsset,
     });
   }
+  // USDC pools (EVM only): same hot/unswept/cold/gas split against
+  // the USDC contract per chain (BSC 18dp via the registry view).
+  // Observed even while USDC flags are off so PoR stays honest; a
+  // partial read never overwrites a good observation.
+  for (const chainId of USDC_EVM_CHAIN_IDS) {
+    const view = stableChainView("USDC", chainId);
+    if (!view.ok) continue;
+    const chain = view.chain;
+    const { data: pool } = await admin
+      .from("stable_asset_pools")
+      .select("hot_wallet_address, cold_wallet_address")
+      .eq("asset", "USDC")
+      .eq("chain", chainId)
+      .maybeSingle();
+    const addresses = await allDepositAddresses(admin, chainId, null);
+    const depositTargets = new Map<string, string>();
+    for (const a of addresses) depositTargets.set(a.address.toLowerCase(), a.address);
+    const hot: string | null = pool?.hot_wallet_address ?? null;
+    const cold: string | null = pool?.cold_wallet_address ?? null;
+    if (hot) depositTargets.delete(hot.toLowerCase());
+    if (cold) depositTargets.delete(cold.toLowerCase());
+    if (!hot && !cold && depositTargets.size === 0) {
+      results.push({ asset: "USDC", chain: chainId, observed_micro: null, note: "no addresses" });
+      continue;
+    }
+    const balanceOf = (address: string) =>
+      evmUsdtBalanceMicro(chain, address, chain.contract, chain.decimals);
+    let unswept = 0n;
+    let complete = true;
+    for (const address of depositTargets.values()) {
+      const balance = await balanceOf(address);
+      if (balance === null) { complete = false; break; }
+      unswept += balance;
+    }
+    const hotBalance = complete && hot ? await balanceOf(hot) : null;
+    const coldBalance = complete && cold ? await balanceOf(cold) : null;
+    if (!complete || (hot && hotBalance === null) || (cold && coldBalance === null)) {
+      results.push({ asset: "USDC", chain: chainId, observed_micro: null, note: "rpc unreachable" });
+      continue;
+    }
+    const total = unswept + (hotBalance ?? 0n) + (coldBalance ?? 0n);
+    const gas = hot ? await evmNativeBalance(chain, hot) : null;
+    const { error } = await admin.rpc("stable_set_pool_observation_v2", {
+      p_asset: "USDC",
+      p_chain: chainId,
+      p_hot_wallet_address: hot,
+      p_cold_wallet_address: cold,
+      p_observed_minor: total.toString(),
+      p_hot_balance_minor: hot ? (hotBalance ?? 0n).toString() : null,
+      p_unswept_balance_minor: unswept.toString(),
+      p_cold_balance_minor: cold ? (coldBalance ?? 0n).toString() : null,
+      p_gas_balance_native: gas,
+      p_source: "usdt-watcher",
+    });
+    if (error) {
+      console.error("usdc pool observation failed", chainId, error);
+      results.push({ asset: "USDC", chain: chainId, observed_micro: null, note: "observation write failed" });
+      continue;
+    }
+    results.push({
+      asset: "USDC",
+      chain: chainId,
+      observed_micro: total.toString(),
+      hot_micro: hot ? (hotBalance ?? 0n).toString() : null,
+      unswept_micro: unswept.toString(),
+      cold_micro: cold ? (coldBalance ?? 0n).toString() : null,
+      gas_native: gas,
+      gas_asset: chain.gasAsset,
+    });
+  }
   return results;
 }
 
@@ -483,6 +576,31 @@ serve(async (req) => {
         error: e instanceof Error ? e.message : "scan failed",
       });
     }
+  }
+  // USDC EVM loop: same deposit addresses, USDC contract per chain,
+  // own scan cursor per chain. Flag OFF = not scanned, not credited
+  // (funds sent early sit at the address; enabling later backfills
+  // from the USDC cursor — set it via stable_set_watcher_cursor).
+  const stableConfig = await loadStableConfig(admin);
+  if (stableConfig.usdc_deposits_enabled) {
+    for (const chainId of USDC_EVM_CHAIN_IDS) {
+      const view = stableChainView("USDC", chainId);
+      if (!view.ok) continue;
+      try {
+        scans.push(await scanEvmChain(admin, view.chain, userId, "USDC"));
+      } catch (e) {
+        scans.push({
+          asset: "USDC",
+          chain: chainId,
+          error: e instanceof Error ? e.message : "scan failed",
+        });
+      }
+    }
+  } else {
+    scans.push({
+      asset: "USDC",
+      skipped: "usdc_deposits_enabled=false",
+    });
   }
   const pools = isCron ? await refreshPools(admin) : undefined;
   return json({ ok: true, scope: isCron ? "cron" : "own", scans, pools });

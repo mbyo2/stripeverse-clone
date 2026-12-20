@@ -710,3 +710,167 @@ export async function tronNativeBalance(
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// USDC config + unsigned-tx chain reads (stream B, 2026-12-20).
+// Read-only RPCs for building UNSIGNED transactions the CEO signs
+// offline. Nothing here signs or broadcasts.
+// ---------------------------------------------------------------------------
+
+export interface StableConfig {
+  usdc_deposits_enabled: boolean;
+  usdc_withdrawals_enabled: boolean;
+  usdc_min_deposit_micro: number;
+  usdc_min_withdraw_micro: number;
+  usdc_max_withdraw_micro: number | null;
+}
+
+export async function loadStableConfig(
+  admin: AdminClient,
+): Promise<StableConfig> {
+  const { data, error } = await admin
+    .from("stable_config")
+    .select(
+      "usdc_deposits_enabled, usdc_withdrawals_enabled, usdc_min_deposit_micro, usdc_min_withdraw_micro, usdc_max_withdraw_micro",
+    )
+    .eq("id", 1)
+    .maybeSingle();
+  if (error || !data) {
+    // Fail closed: unreadable config = USDC disabled.
+    return {
+      usdc_deposits_enabled: false,
+      usdc_withdrawals_enabled: false,
+      usdc_min_deposit_micro: 1_000_000,
+      usdc_min_withdraw_micro: 10_000_000,
+      usdc_max_withdraw_micro: null,
+    };
+  }
+  return data as StableConfig;
+}
+
+/** Pending nonce for an address, or null when unreachable. */
+export async function evmNonce(
+  chain: UsdtChain,
+  address: string,
+): Promise<number | null> {
+  try {
+    const result = await evmRpc(chain, "eth_getTransactionCount", [
+      address,
+      "pending",
+    ]) as string;
+    return Number(BigInt(result));
+  } catch {
+    return null;
+  }
+}
+
+/** eth_estimateGas for an exact call, or null (revert/unreachable). */
+export async function evmEstimateGas(
+  chain: UsdtChain,
+  from: string,
+  to: string,
+  data: string,
+): Promise<bigint | null> {
+  try {
+    const result = await evmRpc(chain, "eth_estimateGas", [
+      { from, to, data, value: "0x0" },
+    ]) as string;
+    return BigInt(result);
+  } catch {
+    return null;
+  }
+}
+
+export interface EvmFeeData {
+  /** BSC legacy gasPrice; null on EIP-1559 chains. */
+  gasPriceWei: bigint | null;
+  maxFeePerGasWei: bigint | null;
+  maxPriorityFeePerGasWei: bigint | null;
+}
+
+/**
+ * Fee data for an unsigned tx. BSC is legacy gasPrice. EIP-1559
+ * chains: feeHistory base-fee (next block) * 2 + median priority
+ * reward, falling back to eth_gasPrice as the cap. Null fields on
+ * failure — the builder refuses rather than guessing a fee.
+ */
+export async function evmFeeData(chain: UsdtChain): Promise<EvmFeeData> {
+  const none: EvmFeeData = {
+    gasPriceWei: null,
+    maxFeePerGasWei: null,
+    maxPriorityFeePerGasWei: null,
+  };
+  try {
+    if (chain.id === "bsc") {
+      const gasPrice = await evmRpc(chain, "eth_gasPrice", []) as string;
+      return { ...none, gasPriceWei: BigInt(gasPrice) };
+    }
+    try {
+      const history = await evmRpc(chain, "eth_feeHistory", [
+        "0x5",
+        "latest",
+        [50],
+      ]) as { baseFeePerGas?: string[]; reward?: string[][] };
+      const baseFees = history.baseFeePerGas ?? [];
+      const nextBase = baseFees.length
+        ? BigInt(baseFees[baseFees.length - 1])
+        : 0n;
+      const rewards = (history.reward ?? [])
+        .map((r) => (r?.[0] ? BigInt(r[0]) : 0n))
+        .sort((a, b) => (a < b ? -1 : 1));
+      const priority = rewards.length ? rewards[Math.floor(rewards.length / 2)] : 0n;
+      if (nextBase > 0n) {
+        return {
+          gasPriceWei: null,
+          maxFeePerGasWei: nextBase * 2n + priority,
+          maxPriorityFeePerGasWei: priority,
+        };
+      }
+      throw new Error("empty fee history");
+    } catch {
+      const gasPrice = BigInt(
+        await evmRpc(chain, "eth_gasPrice", []) as string,
+      );
+      if (gasPrice <= 0n) return none;
+      return {
+        gasPriceWei: null,
+        maxFeePerGasWei: gasPrice,
+        maxPriorityFeePerGasWei: gasPrice / 10n,
+      };
+    }
+  } catch {
+    return none;
+  }
+}
+
+export interface EvmReceipt {
+  status: string | null;
+  gasUsed: bigint | null;
+  effectiveGasPriceWei: bigint | null;
+  blockNumber: number | null;
+}
+
+/** Receipt gas fields for settle accounting; null = unreachable/absent. */
+export async function evmTxReceipt(
+  chain: UsdtChain,
+  txHash: string,
+): Promise<EvmReceipt | null> {
+  try {
+    const receipt = await evmRpc(chain, "eth_getTransactionReceipt", [
+      txHash,
+    ]) as Record<string, string> | null;
+    if (!receipt) return null;
+    return {
+      status: receipt.status ?? null,
+      gasUsed: receipt.gasUsed ? BigInt(receipt.gasUsed) : null,
+      effectiveGasPriceWei: receipt.effectiveGasPrice
+        ? BigInt(receipt.effectiveGasPrice)
+        : null,
+      blockNumber: receipt.blockNumber
+        ? Number(BigInt(receipt.blockNumber))
+        : null,
+    };
+  } catch {
+    return null;
+  }
+}
