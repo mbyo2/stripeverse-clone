@@ -167,3 +167,53 @@ export function usdtAmountToMicro(amount: string): number | null {
 export function fiatAmountToCents(amount: string): number | null {
   return decimalToMinorUnits(amount, 2);
 }
+
+/**
+ * Pure: the chain-scoped send-safety destination for a USDT
+ * withdrawal. An allowlist entry / step-up authorization is bound to
+ * one network, so approving an address on Ethereum can never be
+ * spent on BSC (same 0x format, different network, funds at risk).
+ * EVM addresses lowercase (case is checksum only); Tron base58 is
+ * case-sensitive. Mirrors usdt-core.ts and the SQL trigger in
+ * migration 20261294 exactly — all three must agree byte for byte.
+ */
+export function usdtSafetyDestination(chainId: string, address: string): string {
+  const a = address.trim();
+  return `usdt:${chainId}:${chainId === "tron" ? a : a.toLowerCase()}`;
+}
+
+/**
+ * Pure: wrong-network warning for a USDT destination, or null when
+ * the format fits the selected network. Format-level mirror of
+ * classifyDestination in usdt-core.ts (the server re-checks with
+ * full checksum validation); this exists so the form warns BEFORE
+ * the user queues a withdrawal to the wrong network.
+ */
+export function usdtDestinationWarning(
+  chainId: string,
+  chainLabel: string,
+  address: string,
+): string | null {
+  const a = address.trim();
+  if (!a) return null;
+  const looksTron = /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a);
+  const looksEvm = /^0x[0-9a-fA-F]{40}$/.test(a);
+  if (/^(bc1|tb1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/.test(a) && !looksEvm) {
+    return "That looks like a Bitcoin address. USDT cannot be sent to it — use a USDT wallet address on the selected network.";
+  }
+  if (chainId === "tron") {
+    if (looksEvm) {
+      return "That is an EVM (0x…) address, but Tron (TRC-20) is selected. Pick the EVM network this address belongs to, or paste a Tron T… address.";
+    }
+    if (!looksTron) return "Tron addresses start with T and are 34 characters.";
+    return null;
+  }
+  if (looksTron) {
+    return `That is a Tron (TRC-20) address, but ${chainLabel} is selected. Select Tron (TRC-20), or paste an EVM 0x… address for ${chainLabel}.`;
+  }
+  if (!looksEvm) return `${chainLabel} addresses start with 0x and are 42 characters.`;
+  if (/^0x0{40}$/i.test(a)) {
+    return "That is the zero address. USDT sent there is burned and cannot be recovered.";
+  }
+  return null;
+}

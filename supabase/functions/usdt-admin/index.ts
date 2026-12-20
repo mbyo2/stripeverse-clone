@@ -36,6 +36,9 @@ const CRAFTED = [
   "That hot wallet address is not valid for this network.",
   "Unknown action.",
   "withdrawal_id and transition required",
+  "Unknown withdrawal transition.",
+  "fee_micro must be a non-negative integer",
+  "Config values must be",
 ];
 
 serve(async (req) => {
@@ -81,6 +84,13 @@ serve(async (req) => {
       if (!body?.withdrawal_id || !body?.transition) {
         throw new Error("withdrawal_id and transition required");
       }
+      if (
+        !["approve", "reject", "broadcast", "confirm", "fail"].includes(
+          String(body.transition),
+        )
+      ) {
+        throw new Error("Unknown withdrawal transition.");
+      }
       const { data, error } = await admin.rpc("usdt_admin_withdrawal", {
         p_admin_id: adminUser.id,
         p_withdrawal_id: body.withdrawal_id,
@@ -119,9 +129,13 @@ serve(async (req) => {
     if (action === "set_fee") {
       const chain = usdtChain(String(body?.chain ?? ""));
       if (!chain) throw new Error("Unknown network.");
+      const feeMicro = Number(body?.fee_micro ?? 0);
+      if (!Number.isSafeInteger(feeMicro) || feeMicro < 0) {
+        throw new Error("fee_micro must be a non-negative integer (micro-USDT).");
+      }
       const { data, error } = await admin.rpc("usdt_set_withdraw_fee", {
         p_chain: chain.id,
-        p_fee_micro: Number(body?.fee_micro ?? 0),
+        p_fee_micro: feeMicro,
       });
       if (error) throwRpcError(error, "Could not set fee.");
       return json(data);
@@ -137,10 +151,39 @@ serve(async (req) => {
         "min_withdraw_micro",
         "max_withdraw_micro",
         "convert_spread_bps",
+        "daily_withdraw_limit_micro",
+        "daily_withdraw_count_limit",
       ];
       const clean: Record<string, unknown> = {};
       for (const key of allowed) {
         if (key in patch) clean[key] = patch[key];
+      }
+      // Numeric config must be sane integers; the RPC re-checks
+      // ranges and min<=max, this stops floats/strings reaching it.
+      for (const key of [
+        "min_deposit_micro",
+        "min_withdraw_micro",
+        "max_withdraw_micro",
+        "convert_spread_bps",
+        "daily_withdraw_limit_micro",
+        "daily_withdraw_count_limit",
+      ]) {
+        const v = clean[key];
+        if (v !== undefined && v !== null &&
+            (!Number.isSafeInteger(v as number) || (v as number) < 0)) {
+          throw new Error(
+            `Config values must be non-negative integers (${key}).`,
+          );
+        }
+      }
+      for (const key of [
+        "deposits_enabled",
+        "withdrawals_enabled",
+        "convert_enabled",
+      ]) {
+        if (clean[key] !== undefined && typeof clean[key] !== "boolean") {
+          throw new Error(`Config values must be true or false (${key}).`);
+        }
       }
       // Enable-flag preconditions (fat-finger guardrails): flipping a
       // flag on must never outrun the machinery behind it. Turning a

@@ -35,7 +35,33 @@ import {
 
 type Admin = ReturnType<typeof adminClient>;
 
-const MAX_ADDRESSES_PER_CHAIN = 250;
+const MAX_ADDRESSES_PER_CHAIN = 250; // page size, not a cap
+
+/** Page through ALL active deposit addresses for a chain. The old
+ *  single .limit(250) silently stopped scanning every user past the
+ *  first 250 — their deposits would never credit. */
+async function fetchDepositAddresses(
+  admin: Admin,
+  chainId: string,
+  userId: string | null,
+): Promise<Array<{ user_id: string; address: string }>> {
+  const rows: Array<{ user_id: string; address: string }> = [];
+  for (let from = 0; ; from += MAX_ADDRESSES_PER_CHAIN) {
+    let query = admin
+      .from("usdt_deposit_addresses")
+      .select("user_id, address")
+      .eq("chain", chainId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .range(from, from + MAX_ADDRESSES_PER_CHAIN - 1);
+    if (userId) query = query.eq("user_id", userId);
+    const { data } = await query;
+    const batch = (data ?? []) as Array<{ user_id: string; address: string }>;
+    rows.push(...batch);
+    if (batch.length < MAX_ADDRESSES_PER_CHAIN) break;
+  }
+  return rows;
+}
 const EVM_LOG_WINDOW = 2000; // blocks per eth_getLogs call
 
 async function recordAndMaybeCredit(
@@ -94,15 +120,8 @@ async function scanEvmChain(
   chain: UsdtChain,
   userId: string | null,
 ): Promise<Record<string, unknown>> {
-  let query = admin
-    .from("usdt_deposit_addresses")
-    .select("user_id, address")
-    .eq("chain", chain.id)
-    .eq("is_active", true)
-    .limit(MAX_ADDRESSES_PER_CHAIN);
-  if (userId) query = query.eq("user_id", userId);
-  const { data: addresses } = await query;
-  if (!addresses?.length) return { chain: chain.id, addresses: 0 };
+  const addresses = await fetchDepositAddresses(admin, chain.id, userId);
+  if (!addresses.length) return { chain: chain.id, addresses: 0 };
 
   const tip = await evmBlockNumber(chain);
   const { data: state } = await admin
@@ -177,18 +196,11 @@ async function scanTron(
   chain: UsdtChain,
   userId: string | null,
 ): Promise<Record<string, unknown>> {
-  let query = admin
-    .from("usdt_deposit_addresses")
-    .select("user_id, address")
-    .eq("chain", "tron")
-    .eq("is_active", true)
-    .limit(MAX_ADDRESSES_PER_CHAIN);
-  if (userId) query = query.eq("user_id", userId);
-  const { data: addresses } = await query;
-  if (!addresses?.length) return { chain: "tron", addresses: 0 };
+  const addresses = await fetchDepositAddresses(admin, "tron", userId);
+  if (!addresses.length) return { chain: "tron", addresses: 0 };
   const tip = await tronNowBlock();
   let credited = 0, detected = 0, belowMinimum = 0, unreachable = 0;
-  for (const row of addresses as Array<{ user_id: string; address: string }>) {
+  for (const row of addresses) {
     const transfers = await tronIncomingUsdt(row.address, chain.contract);
     if (transfers === null) {
       unreachable++;
@@ -235,15 +247,8 @@ async function refreshPools(admin: Admin): Promise<Record<string, unknown>[]> {
       .select("hot_wallet_address")
       .eq("chain", chain.id)
       .maybeSingle();
-    const { data: addresses } = await admin
-      .from("usdt_deposit_addresses")
-      .select("address")
-      .eq("chain", chain.id)
-      .eq("is_active", true)
-      .limit(MAX_ADDRESSES_PER_CHAIN);
-    const targets = new Set<string>(
-      (addresses ?? []).map((a: { address: string }) => a.address),
-    );
+    const addresses = await fetchDepositAddresses(admin, chain.id, null);
+    const targets = new Set<string>(addresses.map((a) => a.address));
     if (pool?.hot_wallet_address) targets.add(pool.hot_wallet_address);
     if (targets.size === 0) {
       results.push({ chain: chain.id, observed_micro: null, note: "no addresses" });
@@ -277,6 +282,12 @@ async function refreshPools(admin: Admin): Promise<Record<string, unknown>[]> {
   return results;
 }
 
+// Best-effort per-instance cooldown for user-triggered scans: the
+// "check deposits" button must not become an RPC/TronGrid quota
+// exhaustion lever. Cron scans are never throttled.
+const lastUserScanAt = new Map<string, number>();
+const USER_SCAN_COOLDOWN_MS = 30_000;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -294,6 +305,17 @@ serve(async (req) => {
     const { data, error } = await admin.auth.getUser(bearer);
     if (error || !data.user) return json({ error: "Unauthorized" }, 401);
     userId = data.user.id;
+    const last = lastUserScanAt.get(userId) ?? 0;
+    if (Date.now() - last < USER_SCAN_COOLDOWN_MS) {
+      return json({
+        ok: true,
+        scope: "own",
+        throttled: true,
+        message: "Deposit check already ran moments ago; try again shortly.",
+        scans: [],
+      });
+    }
+    lastUserScanAt.set(userId, Date.now());
   }
 
   const scans: Record<string, unknown>[] = [];

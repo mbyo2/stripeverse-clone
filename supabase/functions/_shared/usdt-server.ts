@@ -293,16 +293,27 @@ export async function evmTransferLogs(
     fromBlock: "0x" + fromBlock.toString(16),
     toBlock: "0x" + toBlock.toString(16),
   }]) as Array<Record<string, unknown>>;
-  return (result ?? []).map((log) => {
-    const topics = log.topics as string[];
-    return {
-      txHash: log.transactionHash as string,
-      logIndex: Number(BigInt(log.logIndex as string)),
-      from: "0x" + topics[1].slice(26),
-      to: "0x" + topics[2].slice(26),
-      baseUnits: BigInt(log.data as string),
-      blockNumber: Number(BigInt(log.blockNumber as string)),
-    };
+  // Drop malformed/reorged logs instead of letting one bad row abort
+  // the whole chain scan (a single crafted log must not DoS credits).
+  return (result ?? []).flatMap((log) => {
+    const topics = log.topics as string[] | undefined;
+    if (
+      log.removed === true || !Array.isArray(topics) || topics.length < 3 ||
+      typeof log.data !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(log.data) ||
+      typeof log.transactionHash !== "string"
+    ) return [];
+    try {
+      return [{
+        txHash: log.transactionHash as string,
+        logIndex: Number(BigInt(log.logIndex as string)),
+        from: "0x" + topics[1].slice(26),
+        to: "0x" + topics[2].slice(26),
+        baseUnits: BigInt(log.data as string),
+        blockNumber: Number(BigInt(log.blockNumber as string)),
+      }];
+    } catch {
+      return [];
+    }
   });
 }
 
@@ -346,27 +357,50 @@ export async function tronIncomingUsdt(
   address: string,
   contract: string,
 ): Promise<TronTransfer[] | null> {
+  // Paginate with TronGrid's fingerprint cursor: a single 50-row page
+  // let dust-spam push a real deposit out of view (missed credit).
+  // Bounded at 5 pages; the (chain, tx, log) unique key makes
+  // rescans harmless, and a repeated fingerprint stops the loop.
+  const out: TronTransfer[] = [];
+  const seen = new Set<string>();
+  let fingerprint = "";
   try {
-    const url = `${TRONGRID_ORIGIN}/v1/accounts/${encodeURIComponent(address)}` +
-      `/transactions/trc20?only_to=true&limit=50&contract_address=${contract}`;
-    const res = await fetch(url, {
-      headers: tronHeaders(),
-      signal: AbortSignal.timeout(15000),
-    });
-    if (!res.ok) return null;
-    const body = await res.json();
-    const rows = Array.isArray(body?.data) ? body.data : [];
-    return rows
-      .filter((r: { to?: string }) => r.to === address)
-      .map((r: Record<string, unknown>) => ({
-        txHash: r.transaction_id as string,
-        from: r.from as string,
-        to: r.to as string,
-        baseUnits: BigInt(r.value as string),
-        blockTimestamp: Number(r.block_timestamp ?? 0),
-      }));
+    for (let page = 0; page < 5; page++) {
+      const url = `${TRONGRID_ORIGIN}/v1/accounts/${encodeURIComponent(address)}` +
+        `/transactions/trc20?only_to=true&limit=50&contract_address=${contract}` +
+        (fingerprint ? `&fingerprint=${encodeURIComponent(fingerprint)}` : "");
+      const res = await fetch(url, {
+        headers: tronHeaders(),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return page === 0 ? null : out;
+      const body = await res.json();
+      const rows = Array.isArray(body?.data) ? body.data : [];
+      for (const r of rows) {
+        // Verify the token contract from the row itself, not just the
+        // query filter: a look-alike TRC-20 must never credit as USDT.
+        const tokenAddress = r?.token_info?.address;
+        if (r?.to !== address) continue;
+        if (tokenAddress && tokenAddress !== contract) continue;
+        if (r?.type && r.type !== "Transfer") continue;
+        const txHash = r.transaction_id as string;
+        if (!txHash || seen.has(txHash)) continue;
+        seen.add(txHash);
+        out.push({
+          txHash,
+          from: r.from as string,
+          to: r.to as string,
+          baseUnits: BigInt(r.value as string),
+          blockTimestamp: Number(r.block_timestamp ?? 0),
+        });
+      }
+      const next = body?.meta?.fingerprint;
+      if (!next || next === fingerprint || rows.length === 0) break;
+      fingerprint = String(next);
+    }
+    return out;
   } catch {
-    return null;
+    return out.length ? out : null;
   }
 }
 

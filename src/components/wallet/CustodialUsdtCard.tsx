@@ -45,7 +45,11 @@ import {
   StepUpCodeField,
   useSendSafetyGate,
 } from "@/components/security/SendSafetyGate";
-import { usdtAmountToMicro } from "@/lib/sendSafety";
+import {
+  usdtAmountToMicro,
+  usdtDestinationWarning,
+  usdtSafetyDestination,
+} from "@/lib/sendSafety";
 
 const ASSETS: ConvertAsset[] = ["BTC", "USDT", "USD", "ZMW"];
 
@@ -312,6 +316,25 @@ export default function CustodialUsdtCard() {
                     />
                   </div>
                 </div>
+                {(() => {
+                  const wdChainMeta = info.chains.find((c) => c.id === wdChain);
+                  const warning = wdChainMeta
+                    ? usdtDestinationWarning(wdChain, wdChainMeta.label, wdAddress)
+                    : null;
+                  return warning ? (
+                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+                      {warning}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Double-check the network: EVM networks (Ethereum,
+                      Base, Polygon, Arbitrum, BNB Smart Chain) share the
+                      same 0x address format, so an address alone cannot
+                      tell us which one you meant. USDT sent on the wrong
+                      network may be unrecoverable.
+                    </p>
+                  );
+                })()}
                 <p className="text-sm text-muted-foreground">
                   Identity verification is required. The amount is reserved
                   immediately and the withdrawal queues for approval; you
@@ -326,11 +349,28 @@ export default function CustodialUsdtCard() {
                   onClick={() =>
                     run("withdraw", async () => {
                       // Send-safety gate (migration 20261292).
+                      const wdChainMeta = info.chains.find(
+                        (c) => c.id === wdChain,
+                      );
+                      const warning = wdChainMeta
+                        ? usdtDestinationWarning(
+                            wdChain,
+                            wdChainMeta.label,
+                            wdAddress,
+                          )
+                        : null;
+                      if (warning) throw new Error(warning);
                       const micro = usdtAmountToMicro(wdAmount.trim());
                       if (micro === null) {
                         throw new Error("Enter a valid USDT amount.");
                       }
-                      if (!(await safetyGate.pass(wdAddress.trim(), micro, "usdt"))) {
+                      if (
+                        !(await safetyGate.pass(
+                          usdtSafetyDestination(wdChain, wdAddress),
+                          micro,
+                          "usdt",
+                        ))
+                      ) {
                         return;
                       }
                       const result = await createUsdtWithdrawal({
