@@ -287,3 +287,28 @@ describe("exact minor-unit conversion for the gate", () => {
     expect(fiatAmountToCents("")).toBeNull();
   });
 });
+
+// ── D4: WalletConnect placeholder honesty ────────────────────────────
+describe("WalletConnect QR availability", () => {
+  it("only a real-looking project ID enables QR", async () => {
+    const { isWalletConnectProjectIdUsable } = await import(
+      "../../src/lib/web3/walletConnect"
+    );
+    expect(isWalletConnectProjectIdUsable(undefined)).toBe(false);
+    expect(isWalletConnectProjectIdUsable("")).toBe(false);
+    expect(isWalletConnectProjectIdUsable("REPLACE_WITH_WALLETCONNECT_PROJECT_ID")).toBe(false);
+    expect(isWalletConnectProjectIdUsable("short")).toBe(false);
+    expect(isWalletConnectProjectIdUsable("a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6")).toBe(true);
+  });
+
+  it("no placeholder or env-var copy reaches users", () => {
+    const config = read("src/lib/web3/wagmiConfig.ts");
+    expect(config).not.toContain("REPLACE_WITH_WALLETCONNECT_PROJECT_ID");
+    expect(config).toContain("walletConnectQrEnabled");
+    const card = read("src/components/web3/WalletConnectStatus.tsx");
+    expect(card).not.toContain("VITE_WALLETCONNECT_PROJECT_ID");
+    expect(card).not.toContain("Project ID is missing");
+    expect(card).toContain("WALLET_QR_COMING_SOON_MESSAGE");
+    expect(card).toContain("!walletConnectQrEnabled");
+  });
+});
