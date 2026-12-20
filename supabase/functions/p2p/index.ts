@@ -646,6 +646,10 @@ const USER_RATE_LIMITS: Record<string, { limit: number; windowMs: number }> = {
   send_message: { limit: 30, windowMs: 60_000 },
   create_order: { limit: 10, windowMs: 60_000 },
   create_ad: { limit: 5, windowMs: 60_000 },
+  global_create_order: { limit: 10, windowMs: 60_000 },
+  global_create_ad: { limit: 5, windowMs: 60_000 },
+  global_release: { limit: 10, windowMs: 60_000 },
+  global_open_appeal: { limit: 3, windowMs: 60_000 },
   transfer_to_p2p: { limit: 10, windowMs: 60_000 },
   transfer_to_main: { limit: 10, windowMs: 60_000 },
 };
@@ -762,6 +766,35 @@ serve(async (req) => {
     }
 
     if (spec.actorArg) args[spec.actorArg] = user.id;
+
+    // Global floating ads: stamp the index price server-side from the
+    // live BTC/ZMW price index. Any other asset/currency pair has no
+    // honest index yet, so p_index_price stays null and SQL refuses
+    // floating orders there instead of pricing off a client number.
+    if (action === "global_create_order") {
+      args.p_index_price = null;
+      const { data: ad } = await admin
+        .from("p2p_ads")
+        .select("asset, fiat_currency, price_type")
+        .eq("id", args.p_ad_id)
+        .maybeSingle();
+      if (
+        ad && ad.price_type !== "fixed" && ad.asset === "BTC" &&
+        ad.fiat_currency === "ZMW"
+      ) {
+        const { data: snap } = await admin
+          .from("p2p_price_snapshots")
+          .select("index_zmw, is_stale, created_at")
+          .eq("asset", "BTC")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const fresh = snap && !snap.is_stale &&
+          Date.now() - new Date(snap.created_at).getTime() < 5 * 60_000;
+        if (fresh) args.p_index_price = Number(snap.index_zmw);
+      }
+    }
+
     // Delta-audit D10/E7: applied_by carries the acting admin's REAL
     // verified id (the column's original meaning), never a literal —
     // and the RPC re-verifies that id against has_role in the DB.
@@ -771,7 +804,7 @@ serve(async (req) => {
     // hit refuses the ad (terms are contract text — they are never
     // silently rewritten) and writes a risk event. Terms hits are
     // NOT chat strikes (§3.9 rung 0 names chat strikes specifically).
-    if (action === "create_ad" && typeof args.p_terms === "string") {
+    if ((action === "create_ad" || action === "global_create_ad") && typeof args.p_terms === "string") {
       const termScan = scanAdTerms(args.p_terms);
       if (termScan.hasContactDetails) {
         await insertRiskEvent(admin, {
