@@ -2,7 +2,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.119.0'
 import { decode as base32Decode } from "https://deno.land/std@0.168.0/encoding/base32.ts"
-import { getSupabaseClient } from '../_shared/supabase-client.ts'
+import { getSupabaseClient, getServiceRoleClient } from '../_shared/supabase-client.ts'
 import { withinLimit } from '../_shared/rate-limit.ts'
 
 // Workstream E (security audit 2026-11-15): TOTP guesses were
@@ -75,6 +75,12 @@ serve(async (req) => {
       throw new Error('Unauthorized')
     }
 
+    // Migration 20261290 made two_factor_auth service-role-only.
+    // getSupabaseClient forwards the caller's JWT, so PostgREST runs
+    // as `authenticated` and every read below is denied; switch to
+    // the non-forwarding service client now identity is verified.
+    const serviceClient = getServiceRoleClient()
+
     const { userId, token } = await req.json()
 
     if (user.id !== userId) {
@@ -82,7 +88,7 @@ serve(async (req) => {
     }
 
     // Get the user's 2FA secret
-    const { data: twoFactorData, error: fetchError } = await supabaseClient
+    const { data: twoFactorData, error: fetchError } = await serviceClient
       .from('two_factor_auth')
       .select('secret, enabled, pending_secret, pending_backup_codes')
       .eq('user_id', userId)
@@ -97,7 +103,7 @@ serve(async (req) => {
     // 15 minutes, then 429 until the window passes. Fail-open on
     // limiter error, like every other check_advanced_rate_limit caller.
     const attemptsOk = await withinLimit(
-      supabaseClient,
+      serviceClient,
       `user:${userId}`,
       "verify_totp",
       MAX_TOTP_ATTEMPTS,
@@ -111,7 +117,7 @@ serve(async (req) => {
     }
 
     // Check for replay attacks - verify token hasn't been used before
-    const { data: usedTokens } = await supabaseClient
+    const { data: usedTokens } = await serviceClient
       .from('used_totp_tokens')
       .select('token, used_at')
       .eq('user_id', userId)
@@ -141,7 +147,7 @@ serve(async (req) => {
 
     // If valid, store used token to prevent replay attacks
     if (isValid) {
-      await supabaseClient
+      await serviceClient
         .from('used_totp_tokens')
         .insert({
           user_id: userId,
@@ -152,7 +158,7 @@ serve(async (req) => {
       // Promote a pending enrolment/rotation, or simply mark the
       // live factor enabled on first successful verification.
       if (pendingMatches) {
-        await supabaseClient
+        await serviceClient
           .from('two_factor_auth')
           .update({
             secret: twoFactorData.pending_secret,
@@ -164,7 +170,7 @@ serve(async (req) => {
           })
           .eq('user_id', userId);
       } else {
-        await supabaseClient
+        await serviceClient
           .from('two_factor_auth')
           .update({ enabled: true })
           .eq('user_id', userId);
@@ -173,7 +179,7 @@ serve(async (req) => {
       // Log security event — Workstream E: NEVER log the token value
       // itself (the old code stored both attempted and valid codes in
       // the audit log). Only the outcome is recorded.
-      await supabaseClient.rpc('log_security_event', {
+      await serviceClient.rpc('log_security_event', {
         p_user_id: userId,
         p_event_type: '2fa_verification_success',
         p_event_data: {},
@@ -181,7 +187,7 @@ serve(async (req) => {
       });
     } else {
       // Log failed verification attempt (outcome only, never the code).
-      await supabaseClient.rpc('log_security_event', {
+      await serviceClient.rpc('log_security_event', {
         p_user_id: userId,
         p_event_type: '2fa_verification_failed',
         p_event_data: {},
