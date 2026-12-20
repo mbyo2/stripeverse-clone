@@ -139,6 +139,7 @@ const P2POrders = lazy(() => import('@/pages/P2POrders'));
 const P2PTradeRoom = lazy(() => import('@/pages/P2PTradeRoom'));
 const P2PProfile = lazy(() => import('@/pages/P2PProfile'));
 const P2PDispute = lazy(() => import('@/pages/P2PDispute'));
+const P2PMerchant = lazy(() => import('@/pages/P2PMerchant'));
 const AdminP2P = lazy(() => import('@/pages/AdminP2P'));
 const AdminIdentity = lazy(() => import('@/pages/AdminIdentity'));
 const AdminUserDetail = lazy(() => import('@/pages/AdminUserDetail'));
@@ -389,6 +390,7 @@ const AnimatedRoutes = () => {
         <Route path="/p2p/orders" element={<ProtectedPage><P2POrders /></ProtectedPage>} />
         <Route path="/p2p/orders/:id" element={<ProtectedPage><P2PTradeRoom /></ProtectedPage>} />
         <Route path="/p2p/profile" element={<ProtectedPage><P2PProfile /></ProtectedPage>} />
+        <Route path="/p2p/merchant/:userId" element={<ProtectedPage><P2PMerchant /></ProtectedPage>} />
         <Route path="/p2p/disputes/:id" element={<ProtectedPage><P2PDispute /></ProtectedPage>} />
         <Route path="/request-money" element={<ProtectedPage><RequestMoney /></ProtectedPage>} />
         <Route path="/contacts" element={<ProtectedPage><Contacts /></ProtectedPage>} />

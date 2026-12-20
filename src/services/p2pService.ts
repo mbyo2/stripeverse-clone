@@ -88,6 +88,10 @@ export interface P2pOrder {
   cancel_reason: string | null;
   created_at: string;
   updated_at: string;
+  /** Proposed ratings contract (Stream E): absent until the
+   *  backend ships rate_counterparty — UI renders nothing then. */
+  ratings_enabled?: boolean;
+  my_rating?: { stars: number; comment: string | null } | null;
 }
 
 export interface P2pPaymentClaim {
@@ -169,6 +173,9 @@ export interface P2pTraderPublic {
   volume_zmw_completed: number;
   median_release_minutes: number | null;
   first_trade_at: string | null;
+  /** Proposed: present only once star ratings ship. */
+  rating_average?: number | null;
+  rating_count?: number;
 }
 
 export interface P2pTraderProfile extends P2pTraderPublic {

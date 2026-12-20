@@ -10,6 +10,7 @@ import P2pShell from "@/components/p2p/P2pShell";
 import OrderStatusStepper from "@/components/p2p/OrderStatusStepper";
 import Countdown from "@/components/p2p/Countdown";
 import TradeChat from "@/components/p2p/TradeChat";
+import RateCounterparty from "@/components/p2p/RateCounterparty";
 import P2pReceiptButton from "@/components/p2p/P2pReceiptButton";
 import PageErrorState from "@/components/PageErrorState";
 import { useRecoveringRetry } from "@/hooks/useRecoveringRetry";
@@ -358,6 +359,7 @@ export default function P2PTradeRoom() {
           </Card>
         )}
 
+        <RateCounterparty order={order} />
         <TradeChat order={order} />
       </div>
     </P2pShell>

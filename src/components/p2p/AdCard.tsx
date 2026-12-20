@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
 } from "@/services/p2pService";
 import { useP2pAccount, useP2pPaymentMethods } from "@/hooks/useP2p";
 import { P2pTransferDialog } from "@/components/p2p/P2pAccountCard";
+import { MerchantReputationSummary } from "@/components/p2p/MerchantReputation";
 import {
   adEffectivePriceZmw,
   cryptoFromFiat,
@@ -174,18 +175,15 @@ export default function AdCard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold">
+              <Link
+                to={`/p2p/merchant/${ad.owner_id}`}
+                className="font-semibold underline-offset-2 hover:underline"
+              >
                 {traderDisplayName(advertiser?.nickname, ad.owner_id)}
-              </span>
+              </Link>
               {isOwn && <Badge variant="outline">Your ad</Badge>}
-              {advertiser && (
-                <span className="text-xs text-muted-foreground">
-                  {advertiser.trades_completed} completed trades
-                  {advertiser.median_release_minutes
-                    ? ` · releases in ~${Math.round(advertiser.median_release_minutes)} min`
-                    : ""}
-                </span>
-              )}
+              <Badge variant="secondary" className="text-[11px]">{ad.asset}</Badge>
+              <MerchantReputationSummary profile={advertiser} compact />
             </div>
             <div className="text-xs text-muted-foreground">
               Limits {formatZmw(Number(ad.min_order_zmw))} – {formatZmw(Number(ad.max_order_zmw))} ·

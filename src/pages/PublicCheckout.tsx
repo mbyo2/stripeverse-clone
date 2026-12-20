@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { CreditCard, Lock, CheckCircle, AlertCircle, Loader2, Receipt, Wallet, Bitcoin, Store, Zap, Smartphone } from 'lucide-react';
+import { CreditCard, Lock, CheckCircle, AlertCircle, Loader2, Receipt, Wallet, Bitcoin, Store, Zap, Smartphone, DollarSign } from 'lucide-react';
 import BitcoinLinkPayment from '@/components/payments/BitcoinLinkPayment';
 import MobileMoneyLinkPayment from '@/components/payments/MobileMoneyLinkPayment';
+import StablecoinPayPanel from '@/components/payments/StablecoinPayPanel';
+import { parseStablecoinCapability, type StablecoinCapability } from '@/services/stablecoinCheckout';
 import { useToast } from '@/hooks/use-toast';
 import { useInvalidateMoneyState } from '@/utils/moneyFreshness';
 import { isSafeHttpUrl } from '@/utils/safeRedirect';
@@ -62,6 +64,11 @@ const PublicCheckout = () => {
   const [bitcoinSelected, setBitcoinSelected] = useState(false);
   const [mobileMoneyAvailable, setMobileMoneyAvailable] = useState(false);
   const [momoSelected, setMomoSelected] = useState(false);
+  /** Stablecoin (USDT/USDC) appears ONLY when describe advertises
+   *  it — custodial USDT is disabled today, so no tile renders
+   *  until the backend contract ships (Stream E). */
+  const [stablecoinCapability, setStablecoinCapability] = useState<StablecoinCapability | null>(null);
+  const [stableSelected, setStableSelected] = useState(false);
   /** Mobile-money buyers pay exactly the link amount (the rail's
    *  platform charge is billed to the seller separately), so the
    *  success screen must not show the wallet rail's fee breakdown. */
@@ -138,6 +145,7 @@ const PublicCheckout = () => {
         setLinkData(described.link as PaymentLinkData);
         setBitcoinAvailable(described.bitcoin_available === true);
         setMobileMoneyAvailable(described.mobile_money_available === true);
+        setStablecoinCapability(parseStablecoinCapability(described.stablecoin));
         if (described.settlement_account_name) {
           setSettlementAccountName(described.settlement_account_name as string);
         }
@@ -352,7 +360,7 @@ const PublicCheckout = () => {
   // The wallet rail's buyer-fee breakdown must never be quoted for
   // mobile money — momo has its own fee picture (momoFeeBearer /
   // momoServiceCharge / momoBuyerTotal, computed above).
-  const bd = momoSelected ? null : feeBreakdownFor(amount);
+  const bd = momoSelected || stableSelected ? null : feeBreakdownFor(amount);
   const payTotal = bd?.total ?? amount;
   // Method tiles (CEO order 2026-10-26): for now this checkout takes
   // Bitcoin only — the fiat connections (direct mobile-money
@@ -378,6 +386,7 @@ const PublicCheckout = () => {
     // own mobile money account (describe says so) — an unconnected
     // method is never listed, per the same rule as card/bank.
     ...(mobileMoneyAvailable ? [{ id: 'mobile_money' as const, icon: Smartphone, label: 'Mobile Money', available: true }] : []),
+    ...(stablecoinCapability ? [{ id: 'stablecoin' as const, icon: DollarSign, label: stablecoinCapability.assets.map(a => a.asset).join(' / '), available: true }] : []),
   ];
 
   return (
@@ -476,7 +485,7 @@ const PublicCheckout = () => {
                 </div>
               ) : (
               <>
-              {!payerId && !mobileMoneyAvailable && (
+              {!payerId && !mobileMoneyAvailable && !stablecoinCapability && (
                 <div className="flex gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
                   <Bitcoin className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                   <p>
@@ -492,7 +501,8 @@ const PublicCheckout = () => {
                     m.id === 'bitcoin' ? bitcoinSelected && bitcoinRail === 'onchain'
                     : m.id === 'lightning' ? bitcoinSelected && bitcoinRail === 'lightning'
                     : m.id === 'mobile_money' ? momoSelected
-                    : !bitcoinSelected && !momoSelected && paymentMethod === m.id;
+                    : m.id === 'stablecoin' ? stableSelected
+                    : !bitcoinSelected && !momoSelected && !stableSelected && paymentMethod === m.id;
                   return (
                     <button
                       key={m.id}
@@ -502,16 +512,24 @@ const PublicCheckout = () => {
                           setBitcoinRail('onchain');
                           setBitcoinSelected(true);
                           setMomoSelected(false);
+                          setStableSelected(false);
                         } else if (m.id === 'lightning') {
                           setBitcoinRail('lightning');
                           setBitcoinSelected(true);
                           setMomoSelected(false);
+                          setStableSelected(false);
                         } else if (m.id === 'mobile_money') {
                           setBitcoinSelected(false);
                           setMomoSelected(true);
+                          setStableSelected(false);
+                        } else if (m.id === 'stablecoin') {
+                          setBitcoinSelected(false);
+                          setMomoSelected(false);
+                          setStableSelected(true);
                         } else {
                           setBitcoinSelected(false);
                           setMomoSelected(false);
+                          setStableSelected(false);
                           setPaymentMethod(m.id);
                         }
                       }}
@@ -538,7 +556,7 @@ const PublicCheckout = () => {
               )}
             </div>
 
-            {!bitcoinSelected && !momoSelected && paymentMethod === 'wallet' && (
+            {!bitcoinSelected && !momoSelected && !stableSelected && paymentMethod === 'wallet' && (
               <div className="p-3 bg-muted rounded-lg text-sm text-muted-foreground">
                 {bd
                   ? <>{linkData?.currency} {bd.total.toFixed(2)} will be taken from your BMaGlass wallet balance — {linkData?.currency} {bd.price.toFixed(2)} to the seller plus the {linkData?.currency} {bd.fee.toFixed(2)} platform fee.</>
@@ -551,7 +569,7 @@ const PublicCheckout = () => {
                 yet" label, so there is no selection state to explain
                 and no Pay button that could reach a failure. */}
 
-            {!bitcoinSelected && !momoSelected && paymentMethod === 'wallet' && (
+            {!bitcoinSelected && !momoSelected && !stableSelected && paymentMethod === 'wallet' && (
               <Button onClick={handlePay} disabled={processing} className="w-full h-12 text-base">
                 {processing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
                 {processing ? 'Processing...' : `Pay ${linkData?.currency} ${payTotal.toFixed(2)}`}
@@ -575,6 +593,26 @@ const PublicCheckout = () => {
                   onPaid={(txId) => {
                     if (txId) setReceiptRef(`RCP-${txId.slice(0, 8).toUpperCase()}`);
                     setMomoPaid(true);
+                    invalidateMoney();
+                    setSuccess(true);
+                  }}
+                />
+              )
+            )}
+
+            {stableSelected && stablecoinCapability && (
+              linkData.amount == null && !(Number(customAmount) > 0) ? (
+                <div className="p-3 bg-muted rounded-lg text-sm text-muted-foreground">
+                  Enter the amount above first — your stablecoin quote is locked to it.
+                </div>
+              ) : (
+                <StablecoinPayPanel
+                  linkCode={code!}
+                  capability={stablecoinCapability}
+                  amount={linkData.amount == null ? Number(customAmount) : null}
+                  email={email || undefined}
+                  onPaid={(intent) => {
+                    setReceiptRef(`RCP-${intent.id.slice(0, 8).toUpperCase()}`);
                     invalidateMoney();
                     setSuccess(true);
                   }}

@@ -246,14 +246,19 @@ export default function P2PNewAd() {
               <SelectContent>
                 <SelectItem value="BTC">Bitcoin (BTC)</SelectItem>
                 <SelectItem value="USDT" disabled>
-                  Tether USD (USDT) — coming with the dollar balance
+                  Tether USD (USDT) — not live yet
+                </SelectItem>
+                <SelectItem value="USDC" disabled>
+                  USD Coin (USDC) — planned
                 </SelectItem>
               </SelectContent>
             </Select>
             <p className="text-[11px] text-muted-foreground">
-              P2P escrow is Bitcoin-only today. USDT ads open once USDT
-              escrow is live — the option is shown so the roadmap is
-              honest, not as a working market yet.
+              P2P escrow is Bitcoin-only today, priced in ZMW for Zambia
+              (mobile money / bank). USDT escrow is not live and USDC is
+              planned — shown so the roadmap is honest, not as working
+              markets. Fees: 0.5% of the Bitcoin, only on completion,
+              deducted from what the buyer receives.
             </p>
           </div>
 

@@ -4,16 +4,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SkeletonCardRow } from "@/components/ui/skeletons";
 import EmptyState from "@/components/ui/empty-state";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Bitcoin, RefreshCw } from "lucide-react";
 import P2pShell from "@/components/p2p/P2pShell";
 import AdCard from "@/components/p2p/AdCard";
+import MarketplaceFilters from "@/components/p2p/MarketplaceFilters";
 import { P2pAccountCard } from "@/components/p2p/P2pAccountCard";
 import PageErrorState from "@/components/PageErrorState";
 import { toUserFacingError } from "@/utils/userFacingError";
@@ -26,28 +20,35 @@ import {
   useP2pPrice,
   useTraderPublicProfiles,
 } from "@/hooks/useP2p";
-import { adEffectivePriceZmw, formatZmw, paymentMethodTypeLabel } from "@/utils/p2pUi";
-import type { P2pAd } from "@/services/p2pService";
+import { formatZmw } from "@/utils/p2pUi";
+import {
+  DEFAULT_FILTERS,
+  assetMeta,
+  emptyReason,
+  filterAds,
+  type MarketplaceFilters as Filters,
+} from "@/utils/p2pMarketplace";
 import { formatDistanceToNow } from "date-fns";
 
 /**
- * /p2p — the marketplace (§4.4). Buy/Sell toggle (from the taker's
- * point of view), payment-method filter, live BTC price header from
- * the freshest index snapshot, advertiser reputation from the
- * public trader projection. Ads are read through RLS (active ads
- * are public); all order creation goes through the edge function.
+ * /p2p — Binance-style marketplace (Stream E): buy/sell, asset
+ * (BTC live; USDT not live; USDC planned), country, currency,
+ * payment method, amount and sort filters over REAL ads only.
+ * Non-live combinations render their honest empty state with the
+ * reason — no fake ads or liquidity, ever. Order creation still
+ * goes through the p2p edge function with escrow locking first.
  */
 export default function P2PMarketplace() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [intent, setIntent] = useState<"buy" | "sell">("buy");
-  const [methodFilter, setMethodFilter] = useState<string>("all");
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const adsQuery = useP2pAds();
   const retryWithRecovery = useRecoveringRetry();
   const priceQuery = useP2pPrice();
   const enabledQuery = useP2pEnabled();
   const limitsQuery = useP2pLimits();
   const paused = enabledQuery.data === false;
+  const meta = assetMeta(filters.asset);
 
   const indexZmw = priceQuery.data ? Number(priceQuery.data.index_zmw) : null;
   const snapshotStale =
@@ -55,37 +56,34 @@ export default function P2PMarketplace() {
     (priceQuery.data.is_stale ||
       Date.now() - new Date(priceQuery.data.created_at).getTime() > 5 * 60 * 1000);
 
-  const visibleAds = useMemo(() => {
-    const all = (adsQuery.data ?? []).filter((a) => a.owner_id !== user?.id);
-    const side: P2pAd["side"] = intent === "buy" ? "sell_crypto" : "buy_crypto";
-    const filtered = all.filter(
-      (a) =>
-        a.side === side &&
-        (methodFilter === "all" || a.payment_method_types.includes(methodFilter)),
-    );
-    // Best price first for the taker: cheapest sell ads when buying,
-    // highest buy ads when selling.
-    return filtered.sort((a, b) => {
-      const pa = adEffectivePriceZmw(a, indexZmw) ?? Number.POSITIVE_INFINITY;
-      const pb = adEffectivePriceZmw(b, indexZmw) ?? Number.POSITIVE_INFINITY;
-      return intent === "buy" ? pa - pb : pb - pa;
-    });
-  }, [adsQuery.data, intent, methodFilter, user?.id, indexZmw]);
-
-  const ownerIds = useMemo(
-    () => visibleAds.map((a) => a.owner_id),
-    [visibleAds],
+  // Profiles for every advertiser first (sort by reputation needs
+  // them), then filter/sort through the pure, unit-tested logic.
+  const allOwnerIds = useMemo(
+    () => (adsQuery.data ?? []).map((a) => a.owner_id),
+    [adsQuery.data],
   );
-  const profilesQuery = useTraderPublicProfiles(ownerIds);
+  const profilesQuery = useTraderPublicProfiles(allOwnerIds);
+
+  const visibleAds = useMemo(
+    () =>
+      filterAds(
+        adsQuery.data ?? [],
+        { ...filters, excludeOwnerId: user?.id ?? null },
+        indexZmw,
+        profilesQuery.data ?? {},
+      ),
+    [adsQuery.data, filters, user?.id, indexZmw, profilesQuery.data],
+  );
+  const reason = emptyReason(filters, visibleAds.length);
 
   return (
     <P2pShell
       title="P2P Marketplace"
-      subtitle="Trade Bitcoin directly with other people. Escrow locks the BTC before you pay and releases it when the seller confirms payment arrived — but you trade with other users, not BMaGlass Pay: off-platform payments can be faked or reversed, so never release before verifying money in your own account, and never trade off-platform."
+      subtitle="Trade directly with other people. Escrow locks the crypto before you pay and releases it when the seller confirms payment arrived — but you trade with other users, not BMaGlass Pay: off-platform payments can be faked or reversed, so never release before verifying money in your own account, and never trade off-platform."
     >
-      {/* Price header */}
+      {/* Price header (BTC — the only live P2P asset) */}
       <Card className="mb-6">
-        <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f7931a]/15 text-[#f7931a]">
               <Bitcoin className="h-5 w-5" />
@@ -97,7 +95,7 @@ export default function P2PMarketplace() {
               </div>
             </div>
           </div>
-          <div className="text-xs text-muted-foreground text-right">
+          <div className="text-right text-xs text-muted-foreground">
             {priceQuery.data ? (
               <>
                 Updated{" "}
@@ -105,7 +103,7 @@ export default function P2PMarketplace() {
                   addSuffix: true,
                 })}
                 {snapshotStale && (
-                  <div className="text-warning font-medium">
+                  <div className="font-medium text-warning">
                     Price feed is delayed — new orders pause until it recovers.
                   </div>
                 )}
@@ -119,36 +117,13 @@ export default function P2PMarketplace() {
 
       <P2pAccountCard />
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <div className="flex bg-secondary rounded-full p-1 gap-1">
-          <Button
-            variant={intent === "buy" ? "default" : "ghost"}
-            size="sm"
-            className="rounded-full px-4"
-            onClick={() => setIntent("buy")}
-          >
-            I want to buy
-          </Button>
-          <Button
-            variant={intent === "sell" ? "default" : "ghost"}
-            size="sm"
-            className="rounded-full px-4"
-            onClick={() => setIntent("sell")}
-          >
-            I want to sell
-          </Button>
-        </div>
-        <Select value={methodFilter} onValueChange={setMethodFilter}>
-          <SelectTrigger className="w-52 h-9">
-            <SelectValue placeholder="Payment method" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All payment methods</SelectItem>
-            <SelectItem value="mobile_money">{paymentMethodTypeLabel("mobile_money")}</SelectItem>
-            <SelectItem value="bank">{paymentMethodTypeLabel("bank")}</SelectItem>
-          </SelectContent>
-        </Select>
+      <MarketplaceFilters
+        filters={filters}
+        onChange={setFilters}
+        resultCount={visibleAds.length}
+      />
+
+      <div className="mb-4 flex justify-end">
         <Button
           variant="outline"
           size="sm"
@@ -162,9 +137,22 @@ export default function P2PMarketplace() {
         </Button>
       </div>
 
-      {/* Ads */}
-      {adsQuery.isLoading ? (
-        <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden" role="status" aria-label="Loading marketplace">
+      {reason === "asset_not_live" ? (
+        <EmptyState
+          icon={<Bitcoin className="h-8 w-8" />}
+          title={`${meta.label} P2P is ${meta.availability === "planned" ? "planned" : "not live yet"}`}
+          description={meta.unavailableReason}
+          action={{
+            label: "Trade Bitcoin instead",
+            onClick: () => setFilters({ ...filters, asset: "BTC" }),
+          }}
+        />
+      ) : adsQuery.isLoading ? (
+        <div
+          className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card"
+          role="status"
+          aria-label="Loading marketplace"
+        >
           <SkeletonCardRow className="rounded-none border-0" />
           <SkeletonCardRow className="rounded-none border-0" />
           <SkeletonCardRow className="rounded-none border-0" />
@@ -173,23 +161,33 @@ export default function P2PMarketplace() {
         <PageErrorState
           message={toUserFacingError(
             adsQuery.error,
-            "We couldn't load the marketplace. Please try again."
+            "We couldn't load the marketplace. Please try again.",
           )}
           onRetry={() => void retryWithRecovery(() => adsQuery.refetch())}
         />
       ) : visibleAds.length === 0 ? (
         <EmptyState
           icon={<Bitcoin className="h-8 w-8" />}
-          title={intent === "buy" ? "No one is selling right now" : "No one is buying right now"}
+          title={
+            filters.intent === "buy"
+              ? "No one is selling right now"
+              : "No one is buying right now"
+          }
           description={
             paused
               ? "P2P trading is paused — ads will appear again when it reopens."
-              : "Try a different payment method, or post your own ad and let traders come to you."
+              : filters.amount
+                ? `No live ad covers ${formatZmw(filters.amount)} with these filters. Try a different amount or payment method, or post your own ad.`
+                : "Try a different payment method, or post your own ad and let traders come to you."
           }
-          action={paused ? undefined : { label: "Post an Ad", onClick: () => navigate("/p2p/ads/new") }}
+          action={
+            paused
+              ? undefined
+              : { label: "Post an Ad", onClick: () => navigate("/p2p/ads/new") }
+          }
         />
       ) : (
-        <div className="rounded-2xl border border-border bg-card divide-y divide-border overflow-hidden">
+        <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {visibleAds.map((ad) => (
             <AdCard
               key={ad.id}
