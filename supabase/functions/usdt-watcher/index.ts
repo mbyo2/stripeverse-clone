@@ -392,6 +392,12 @@ async function refreshPools(admin: Admin): Promise<Record<string, unknown>[]> {
   return results;
 }
 
+// Best-effort per-instance cooldown for user-triggered scans: the
+// "check deposits" button must not become an RPC/TronGrid quota
+// exhaustion lever. Cron scans are never throttled.
+const lastUserScanAt = new Map<string, number>();
+const USER_SCAN_COOLDOWN_MS = 30_000;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -409,6 +415,17 @@ serve(async (req) => {
     const { data, error } = await admin.auth.getUser(bearer);
     if (error || !data.user) return json({ error: "Unauthorized" }, 401);
     userId = data.user.id;
+    const last = lastUserScanAt.get(userId) ?? 0;
+    if (Date.now() - last < USER_SCAN_COOLDOWN_MS) {
+      return json({
+        ok: true,
+        scope: "own",
+        throttled: true,
+        message: "Deposit check already ran moments ago; try again shortly.",
+        scans: [],
+      });
+    }
+    lastUserScanAt.set(userId, Date.now());
   }
 
   const scans: Record<string, unknown>[] = [];

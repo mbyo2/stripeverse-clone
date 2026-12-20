@@ -139,8 +139,11 @@ export const WithdrawalAllowlistCard = () => {
             <p className="text-sm text-muted-foreground">
               When this is on, withdrawals on every rail — Bitcoin,
               Lightning, USDT, PayPal and bank — can only go to the
-              destinations below: Bitcoin or USDT addresses, Lightning
-              addresses, PayPal emails. A new destination unlocks 24
+              destinations below: Bitcoin addresses, Lightning
+              addresses, PayPal emails, and USDT destinations written
+              per network as usdt:tron:T… or usdt:ethereum:0x… (one
+              entry per network — an Ethereum entry never covers BNB
+              Smart Chain, even though the address looks the same). A new destination unlocks 24
               hours after you add it — so if someone else ever got into
               your account, they could not add their own destination and
               withdraw to it straight away. Note: a one-off Lightning
@@ -162,7 +165,7 @@ export const WithdrawalAllowlistCard = () => {
             <Label htmlFor="allowlist-address">Destination</Label>
             <Input
               id="allowlist-address"
-              placeholder="bc1… / name@wallet.com / PayPal email"
+              placeholder="bc1… / usdt:tron:T… / name@wallet.com"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               className="font-mono text-xs"

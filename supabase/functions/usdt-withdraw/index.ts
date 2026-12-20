@@ -18,8 +18,8 @@ import {
 } from "../_shared/account-freeze.ts";
 import { publicErrorMessage, throwRpcError } from "../_shared/public-error.ts";
 import {
+  classifyDestination,
   formatMicroUsdt,
-  isValidDestination,
   parseUsdtAmount,
   usdtChain,
 } from "../_shared/usdt-core.ts";
@@ -36,6 +36,13 @@ const CRAFTED = [
   "Identity verification is required",
   "Unknown network.",
   "That destination address is not valid for this network.",
+  "That is a Tron (TRC-20) address",
+  "That is an EVM (0x…) address",
+  "That looks like a Bitcoin address",
+  "That is the zero address",
+  "That is the USDT contract address itself",
+  "Enter a destination address.",
+  "Maximum withdrawal is",
   "idempotency_key must be a string of at least 8 characters",
   "withdrawal_id required",
   "Unknown action.",
@@ -82,13 +89,21 @@ serve(async (req) => {
       if (!isValidDestination(chain, toAddress)) {
         throw new Error(
           "That destination address is not valid for this network.",
+  "That is a Tron (TRC-20) address",
+  "That is an EVM (0x…) address",
+  "That looks like a Bitcoin address",
+  "That is the zero address",
+  "That is the USDT contract address itself",
+  "Enter a destination address.",
+  "Maximum withdrawal is",
         );
       }
       const parsed = parseUsdtAmount(String(body?.amount ?? ""));
       if (!parsed.ok) throw new Error(parsed.error);
       if (
         typeof body?.idempotency_key !== "string" ||
-        body.idempotency_key.length < 8
+        body.idempotency_key.length < 8 ||
+        body.idempotency_key.length > 128
       ) {
         throw new Error(
           "idempotency_key must be a string of at least 8 characters",
@@ -105,6 +120,14 @@ serve(async (req) => {
       if (parsed.micro < BigInt(config.min_withdraw_micro)) {
         throw new Error(
           `Minimum withdrawal is ${formatMicroUsdt(BigInt(config.min_withdraw_micro))} USDT.`,
+        );
+      }
+      if (
+        config.max_withdraw_micro !== null &&
+        parsed.micro > BigInt(config.max_withdraw_micro)
+      ) {
+        throw new Error(
+          `Maximum withdrawal is ${formatMicroUsdt(BigInt(config.max_withdraw_micro))} USDT.`,
         );
       }
       await assertAccountNotFrozen(admin, user.id);

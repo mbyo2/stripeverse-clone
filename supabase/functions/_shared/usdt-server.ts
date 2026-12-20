@@ -307,20 +307,28 @@ export async function evmTransferLogs(
       toBlock: "0x" + toBlock.toString(16),
     }]) as Array<Record<string, unknown>>;
     for (const log of result ?? []) {
-      // A reorged-out log is returned with removed=true by some nodes;
-      // crediting it would credit a transfer that no longer exists.
-      if (log.removed === true) continue;
-      const topics = log.topics as string[];
-      if (!topics?.[1] || !topics?.[2]) continue;
-      out.push({
-        txHash: log.transactionHash as string,
-        logIndex: Number(BigInt(log.logIndex as string)),
-        from: "0x" + topics[1].slice(26),
-        to: "0x" + topics[2].slice(26),
-        baseUnits: BigInt(log.data as string),
-        blockNumber: Number(BigInt(log.blockNumber as string)),
-        blockHash: (log.blockHash as string | undefined) ?? null,
-      });
+      // Drop malformed/reorged logs instead of letting one bad row
+      // abort the whole chain scan (crafted-log DoS / reorg credit).
+      const topics = log.topics as string[] | undefined;
+      if (
+        log.removed === true || !Array.isArray(topics) || topics.length < 3 ||
+        !topics[1] || !topics[2] ||
+        typeof log.data !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(log.data) ||
+        typeof log.transactionHash !== "string"
+      ) continue;
+      try {
+        out.push({
+          txHash: log.transactionHash as string,
+          logIndex: Number(BigInt(log.logIndex as string)),
+          from: "0x" + topics[1].slice(26),
+          to: "0x" + topics[2].slice(26),
+          baseUnits: BigInt(log.data as string),
+          blockNumber: Number(BigInt(log.blockNumber as string)),
+          blockHash: (log.blockHash as string | undefined) ?? null,
+        });
+      } catch {
+        continue;
+      }
     }
   }
   return out;
@@ -399,9 +407,11 @@ export async function tronIncomingUsdt(
 ): Promise<TronTransfer[] | null> {
   // Paginate with TronGrid's fingerprint cursor (cap 10 pages = 500
   // transfers/address/run). The old single limit=50 page silently
-  // dropped every older deposit once an address passed 50 transfers.
+  // dropped older deposits / let dust-spam push a real deposit out.
   // Any page failure returns null (unreachable) rather than a partial
-  // list that could be mistaken for complete.
+  // list that could be mistaken for complete. Multi-transfer txs are
+  // kept (deterministic log indexes assigned by the watcher), so no
+  // tx-hash dedupe here.
   const out: TronTransfer[] = [];
   let fingerprint: string | null = null;
   for (let page = 0; page < 10; page++) {
@@ -418,6 +428,12 @@ export async function tronIncomingUsdt(
       const rows = Array.isArray(body?.data) ? body.data : [];
       for (const r of rows) {
         if (r?.to !== address) continue;
+        // Verify token contract + type from the row itself, not just
+        // the query filter: a look-alike TRC-20 must never credit.
+        const tokenAddress = r?.token_info?.address;
+        if (tokenAddress && tokenAddress !== contract) continue;
+        if (r?.type && r.type !== "Transfer") continue;
+        if (!r?.transaction_id) continue;
         out.push({
           txHash: r.transaction_id as string,
           from: r.from as string,
@@ -426,10 +442,11 @@ export async function tronIncomingUsdt(
           blockTimestamp: Number(r.block_timestamp ?? 0),
         });
       }
-      fingerprint = typeof body?.meta?.fingerprint === "string"
+      const next = typeof body?.meta?.fingerprint === "string"
         ? body.meta.fingerprint
         : null;
-      if (!fingerprint || rows.length === 0) break;
+      if (!next || next === fingerprint || rows.length === 0) break;
+      fingerprint = next;
     } catch {
       return null;
     }

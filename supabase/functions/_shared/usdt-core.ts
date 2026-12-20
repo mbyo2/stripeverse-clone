@@ -673,9 +673,114 @@ export function isValidTronAddress(address: string): boolean {
 }
 
 export function isValidDestination(chain: UsdtChain, address: string): boolean {
+  return classifyDestination(chain, address).ok;
+}
+
+export interface DestinationVerdict {
+  ok: boolean;
+  /** Plain-language refusal, naming the likely wrong network. */
+  error?: string;
+}
+
+/**
+ * Classify a withdrawal destination for a chain (stream C hardening).
+ * Beyond format/checksum this refuses the loss-making destinations a
+ * format check alone accepts: the zero address and the USDT contract
+ * itself (sending USDT to the token contract strands it), and it
+ * names the wrong network when the address clearly belongs to the
+ * other family (Tron T… on an EVM chain, 0x… on Tron, a Bitcoin
+ * address anywhere) so the user fixes the network instead of losing
+ * funds. EVM chains share one address format, so cross-EVM mistakes
+ * cannot be detected from the address alone — the UI must warn and
+ * the allowlist/step-up destination is chain-scoped (below).
+ */
+export function classifyDestination(
+  chain: UsdtChain,
+  address: string,
+): DestinationVerdict {
+  const a = (address ?? "").trim();
+  if (!a) return { ok: false, error: "Enter a destination address." };
+  const looksTron = /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a);
+  const looksEvm = /^0x[0-9a-fA-F]{40}$/.test(a);
+  const looksBtc = /^(bc1|tb1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/.test(a);
+  if (looksBtc && !looksEvm) {
+    return {
+      ok: false,
+      error:
+        "That looks like a Bitcoin address. USDT cannot be sent to it — use a USDT wallet address on the selected network.",
+    };
+  }
+  if (chain.family === "tron") {
+    if (looksEvm) {
+      return {
+        ok: false,
+        error:
+          "That is an EVM (0x…) address, but Tron (TRC-20) is selected. Pick the EVM network this address belongs to, or paste a Tron T… address.",
+      };
+    }
+    if (!isValidTronAddress(a)) {
+      return {
+        ok: false,
+        error: "That destination address is not valid for this network.",
+      };
+    }
+    if (a === chain.contract) {
+      return {
+        ok: false,
+        error:
+          "That is the USDT contract address itself. Sending USDT there would strand it — use your wallet address.",
+      };
+    }
+    return { ok: true };
+  }
+  if (looksTron) {
+    return {
+      ok: false,
+      error: `That is a Tron (TRC-20) address, but ${chain.label} is selected. Select Tron (TRC-20), or paste an EVM 0x… address for ${chain.label}.`,
+    };
+  }
+  if (!isValidEvmAddress(a)) {
+    return {
+      ok: false,
+      error: "That destination address is not valid for this network.",
+    };
+  }
+  if (/^0x0{40}$/i.test(a)) {
+    return {
+      ok: false,
+      error:
+        "That is the zero address. USDT sent there is burned and cannot be recovered.",
+    };
+  }
+  if (a.toLowerCase() === chain.contract.toLowerCase()) {
+    return {
+      ok: false,
+      error:
+        "That is the USDT contract address itself. Sending USDT there would strand it — use your wallet address.",
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * The send-safety destination for a USDT withdrawal: chain-scoped so
+ * an allowlist entry or step-up authorization for one network can
+ * never be spent on another (all EVM chains share the address
+ * format). EVM addresses are lowercased (case is checksum only);
+ * Tron base58 is case-sensitive and preserved. Must match the SQL
+ * trigger in migration 20261294 and src/lib/sendSafety.ts exactly.
+ */
+export function usdtSafetyDestination(chainId: string, address: string): string {
+  const a = (address ?? "").trim();
+  return `usdt:${chainId}:${chainId === "tron" ? a : a.toLowerCase()}`;
+}
+
+/** Broadcast tx-hash format per family (admin transition guard). */
+export function isValidTxHash(chain: UsdtChain, txHash: string): boolean {
+  const h = (txHash ?? "").trim();
   return chain.family === "tron"
-    ? isValidTronAddress(address)
-    : isValidEvmAddress(address);
+    ? /^[0-9a-fA-F]{64}$/.test(h)
+    : /^0x[0-9a-fA-F]{64}$/.test(h);
 }
 
 /** ERC-20 Transfer(address,address,uint256) topic0. */
