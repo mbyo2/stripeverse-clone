@@ -5,8 +5,11 @@
 //      https://bmaglasspay.online/ URL, absolute Open Graph / Twitter
 //      image URLs pointing at the real /og-image.png, and JSON-LD with
 //      an Organization and a SoftwareApplication (no price claims).
-//   2. public/robots.txt explicitly allows the major AI crawlers and
-//      references the sitemap.
+//   2. public/robots.txt welcomes every crawler (search + AI) on the public
+//      pages via one "*" group, disallows the private app/auth/payment
+//      routes, and references the sitemap. (Named per-bot Allow groups were
+//      removed 2026-12-21: a named group overrides "*" for that bot, so
+//      they would have silently re-allowed the private paths to AI bots.)
 //   3. public/sitemap.xml lists exactly the public routes in
 //      src/lib/pageMeta.ts (SITEMAP_PATHS) — no authenticated routes.
 //   4. public/llms.txt states the quotable facts: global Bitcoin wallet,
@@ -57,13 +60,22 @@ describe("index.html head", () => {
 });
 
 describe("crawler files", () => {
-  it("robots.txt allows search + AI crawlers and references the sitemap", () => {
+  it("robots.txt allows search + AI crawlers on public pages and references the sitemap", () => {
     const robots = read("public/robots.txt");
-    for (const bot of ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended", "CCBot"]) {
-      expect(robots).toContain(`User-agent: ${bot}`);
-    }
+    // Exactly one group, for everyone: named groups would override the
+    // private-path disallows for those bots.
+    expect(robots.match(/^User-agent:/gm)).toEqual(["User-agent:"]);
+    expect(robots).toContain("User-agent: *");
+    expect(robots).toContain("Allow: /");
     expect(robots).toContain("Sitemap: https://bmaglasspay.online/sitemap.xml");
-    expect(robots).not.toMatch(/Disallow:\s+\//);
+    // Private routes are disallowed; the site root and public pages are not.
+    for (const priv of ["/dashboard", "/admin", "/wallet", "/login", "/kyc", "/pay", "/checkout"]) {
+      expect(robots).toContain(`Disallow: ${priv}`);
+    }
+    expect(robots).not.toMatch(/^Disallow: \/$/m);
+    for (const pub of SITEMAP_PATHS) {
+      if (pub !== "/") expect(robots).not.toContain(`Disallow: ${pub}\n`);
+    }
   });
 
   it("sitemap.xml lists exactly the public page-meta routes", () => {

@@ -1,46 +1,95 @@
 # BMaGlass Pay — https://bmaglasspay.online
-# All search engines and AI crawlers are welcome.
+# All search engines and AI crawlers are welcome on the public pages.
+# One group for every crawler: a named group (e.g. GPTBot) would override
+# the * group for that bot and silently re-allow the private paths below,
+# so AI crawlers deliberately inherit these same rules.
 
 User-agent: *
 Allow: /
 
-User-agent: GPTBot
-Allow: /
-
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Claude-Web
-Allow: /
-
-User-agent: anthropic-ai
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Perplexity-User
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: CCBot
-Allow: /
-
-User-agent: Applebot-Extended
-Allow: /
-
-User-agent: Meta-ExternalAgent
-Allow: /
-
-User-agent: cohere-ai
-Allow: /
+# Private app, auth and per-user payment routes — not for indexing.
+# (These also carry an X-Robots-Tag: noindex header via vercel.json.)
+Disallow: /admin
+Disallow: /admin-dashboard
+Disallow: /agent-network
+Disallow: /aml-screening
+Disallow: /analytics
+Disallow: /api-rate-limits
+Disallow: /audit-logs
+Disallow: /backup-export
+Disallow: /bank-transfers
+Disallow: /beta-dashboard
+Disallow: /bill-payments
+Disallow: /billing
+Disallow: /bitcoin-wallet
+Disallow: /bulk-payments
+Disallow: /business-dashboard
+Disallow: /card
+Disallow: /card-vault
+Disallow: /cards
+Disallow: /check-email
+Disallow: /checkout
+Disallow: /checkout-widget
+Disallow: /collect-payments
+Disallow: /contacts
+Disallow: /crypto-wallet
+Disallow: /dashboard
+Disallow: /disputes
+Disallow: /escrow
+Disallow: /feedback
+Disallow: /feedback-dashboard
+Disallow: /fraud-rules
+Disallow: /invoice
+Disallow: /invoices
+Disallow: /ip-whitelist
+Disallow: /kyc
+Disallow: /login
+Disallow: /multi-currency
+Disallow: /notifications
+Disallow: /p2p
+Disallow: /pay
+Disallow: /pay-later
+Disallow: /payment-links
+Disallow: /payment-plans
+Disallow: /payment-processor
+Disallow: /payment-services
+Disallow: /pos
+Disallow: /profile
+Disallow: /qr-payments
+Disallow: /receiving-accounts
+Disallow: /refunds
+Disallow: /register
+Disallow: /request
+Disallow: /request-money
+Disallow: /reset-password
+Disallow: /rewards
+Disallow: /role-management
+Disallow: /savings
+Disallow: /scheduled-payments
+Disallow: /security-settings
+Disallow: /send-money
+Disallow: /settings
+Disallow: /settlements
+Disallow: /spending-insights
+Disallow: /split-payments
+Disallow: /splits
+Disallow: /statements
+Disallow: /sub-accounts
+Disallow: /subscription-tiers
+Disallow: /tier-management
+Disallow: /transaction-list
+Disallow: /transaction-search
+Disallow: /transactions
+Disallow: /transfer
+Disallow: /two-factor-auth
+Disallow: /update-password
+Disallow: /usdt
+Disallow: /user-dashboard
+Disallow: /ussd-access
+Disallow: /verify-identity
+Disallow: /virtual-cards
+Disallow: /wallet
+Disallow: /wallet-reconciliation
+Disallow: /webhook-logs
 
 Sitemap: https://bmaglasspay.online/sitemap.xml

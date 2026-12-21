@@ -1,4 +1,5 @@
 {
+  "cleanUrls": true,
   "headers": [
     {
       "headers": [
@@ -46,12 +47,1518 @@
         }
       ],
       "source": "/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/login"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/register"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/check-email"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/reset-password"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/update-password"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/subscription-tiers"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/checkout"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/checkout/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/pay/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/invoice/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/request/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/dashboard"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/user-dashboard"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin-dashboard"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/beta-dashboard"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/business-dashboard"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/role-management"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/tier-management"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/settings"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/security-settings"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/two-factor-auth"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/profile"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/wallet"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/bitcoin-wallet"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/bitcoin-wallet/self-custody"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/wallet/crypto"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/wallet/custodial"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/wallet-reconciliation"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/transactions"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/transaction-list"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/transaction-search"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/billing"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/analytics"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/card/new"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/crypto-wallet"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/usdt"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/cards"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/virtual-cards"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/card/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/transfer"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/send-money"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/feedback-dashboard"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/feedback"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/rewards"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/payment-processor"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/payment-services"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/disputes"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/notifications"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/kyc"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/verify-identity"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/ussd-access"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/users"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/merchants"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/settings"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/forensics"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/transactions"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/treasury"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/mastercard-move"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/moonpay"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/paypal"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/bank-payouts"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/float"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/p2p"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/identity"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/users/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/role-requests"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/refunds"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/analytics"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/compliance"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/disputes"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p/ads/new"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p/my-ads"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p/orders"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p/orders/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p/profile"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p/merchant/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/p2p/disputes/(.*)"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/request-money"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/contacts"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/spending-insights"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/invoices"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/pay-later"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/scheduled-payments"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/bank-transfers"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/collect-payments"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/payment-links"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/pos"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/sub-accounts"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/splits"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/split-payments"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/multi-currency"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/receiving-accounts"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/admin/receiving-accounts"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/bulk-payments"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/refunds"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/settlements"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/webhook-logs"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/card-vault"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/payment-plans"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/escrow"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/savings"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/bill-payments"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/agent-network"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/fraud-rules"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/statements"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/ip-whitelist"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/qr-payments"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/checkout-widget"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/aml-screening"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/audit-logs"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/backup-export"
+    },
+    {
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ],
+      "source": "/api-rate-limits"
+    }
+  ],
+  "redirects": [
+    {
+      "destination": "https://bmaglasspay.online/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.bmaglasspay.online"
+        }
+      ],
+      "permanent": true,
+      "source": "/:path*"
+    },
+    {
+      "destination": "/privacy-policy",
+      "permanent": true,
+      "source": "/privacy"
+    },
+    {
+      "destination": "/terms-of-service",
+      "permanent": true,
+      "source": "/terms"
     }
   ],
   "rewrites": [
     {
       "destination": "/index.html",
-      "source": "/(.*)"
+      "source": "/login"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/register"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/check-email"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/reset-password"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/update-password"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/subscription-tiers"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/checkout"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/checkout/(.*)"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/pay/:code"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/invoice/:code"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/request/:code"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/dashboard"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/user-dashboard"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin-dashboard"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/beta-dashboard"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/business-dashboard"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/role-management"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/tier-management"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/settings"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/security-settings"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/two-factor-auth"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/profile"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/wallet"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/bitcoin-wallet"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/bitcoin-wallet/self-custody"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/wallet/crypto"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/wallet/custodial"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/wallet-reconciliation"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/transactions"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/transaction-list"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/transaction-search"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/billing"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/analytics"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/card/new"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/crypto-wallet"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/usdt"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/cards"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/virtual-cards"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/card/:id"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/card/:id/fund"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/transfer"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/send-money"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/feedback-dashboard"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/feedback"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/rewards"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/payment-processor"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/payment-services"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/disputes"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/notifications"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/kyc"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/verify-identity"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/ussd-access"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/users"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/merchants"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/settings"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/forensics"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/transactions"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/treasury"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/mastercard-move"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/moonpay"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/paypal"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/bank-payouts"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/float"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/p2p"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/identity"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/users/:userId"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/role-requests"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/refunds"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/analytics"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/compliance"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/disputes"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p/ads/new"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p/my-ads"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p/orders"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p/orders/:id"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p/profile"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p/merchant/:userId"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/p2p/disputes/:id"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/request-money"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/contacts"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/spending-insights"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/invoices"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/pay-later"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/scheduled-payments"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/bank-transfers"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/collect-payments"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/payment-links"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/pos"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/sub-accounts"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/splits"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/split-payments"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/multi-currency"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/receiving-accounts"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/admin/receiving-accounts"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/bulk-payments"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/refunds"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/settlements"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/webhook-logs"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/card-vault"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/payment-plans"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/escrow"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/savings"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/bill-payments"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/agent-network"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/fraud-rules"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/statements"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/ip-whitelist"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/qr-payments"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/checkout-widget"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/aml-screening"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/audit-logs"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/backup-export"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/api-rate-limits"
     }
-  ]
+  ],
+  "trailingSlash": false
 }

@@ -4,10 +4,15 @@
 // the single source of truth: AnimatedRoutes calls applyPageMeta() on
 // every navigation, which updates document.title, the meta description,
 // the canonical link and the Open Graph / Twitter tags to match the
-// route. Authenticated app routes are deliberately absent — they fall
-// back to the site defaults from index.html and are excluded from the
-// sitemap. Copy rules (standing): wallet first, global audience, and
-// no pricing claims of any kind in metadata.
+// route. scripts/prerender-seo.mjs reads this same map at build time and
+// writes a static shell per public route (dist/<route>.html) so crawlers
+// that never run JS still see each page's own canonical/title/og tags
+// instead of the homepage's. Keep every entry a plain string literal —
+// the prerender parser depends on it, and the build fails on drift.
+// Authenticated app routes are deliberately absent: they are noindex
+// (here, in robots.txt and via the X-Robots-Tag header in vercel.json)
+// and excluded from the sitemap. Copy rules (standing): wallet first,
+// global audience, and no pricing claims of any kind in metadata.
 
 export interface PageMeta {
   title: string;
@@ -125,28 +130,66 @@ function upsertMeta(selector: string, attr: "name" | "property", key: string, co
   el.setAttribute("content", content);
 }
 
-/** Apply the meta for a pathname; unknown (app) routes get the site defaults. */
+export interface ResolvedPageMeta extends PageMeta {
+  /** True only for the public sitemap routes; app/auth/payment/unknown are noindex. */
+  indexable: boolean;
+  /** Self-canonical URL for indexable routes, null otherwise. */
+  canonicalUrl: string | null;
+}
+
+/** Resolve the meta for a pathname (trailing slashes normalise to the canonical form). */
+export function resolvePageMeta(pathname: string): ResolvedPageMeta {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  const meta = PUBLIC_PAGE_META[path];
+  if (!meta) {
+    return {
+      title: DEFAULT_TITLE,
+      description: DEFAULT_DESCRIPTION,
+      indexable: false,
+      canonicalUrl: null,
+    };
+  }
+  return {
+    ...meta,
+    indexable: true,
+    canonicalUrl: path === "/" ? `${SITE_URL}/` : `${SITE_URL}${path}`,
+  };
+}
+
+/** Apply the meta for a pathname; non-public routes become noindex with no canonical. */
 export function applyPageMeta(pathname: string): void {
   if (typeof document === "undefined") return;
-  const meta = PUBLIC_PAGE_META[pathname] ?? {
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-  };
-  const url = pathname === "/" ? `${SITE_URL}/` : `${SITE_URL}${pathname}`;
+  const meta = resolvePageMeta(pathname);
 
   document.title = meta.title;
   upsertMeta('meta[name="description"]', "name", "description", meta.description);
+  upsertMeta(
+    'meta[name="robots"]',
+    "name",
+    "robots",
+    meta.indexable ? "index, follow" : "noindex, nofollow",
+  );
   upsertMeta('meta[property="og:title"]', "property", "og:title", meta.title);
   upsertMeta('meta[property="og:description"]', "property", "og:description", meta.description);
-  upsertMeta('meta[property="og:url"]', "property", "og:url", url);
   upsertMeta('meta[name="twitter:title"]', "name", "twitter:title", meta.title);
   upsertMeta('meta[name="twitter:description"]', "name", "twitter:description", meta.description);
 
-  let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-  if (!canonical) {
-    canonical = document.createElement("link");
-    canonical.setAttribute("rel", "canonical");
-    document.head.appendChild(canonical);
+  const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const ogUrl = document.head.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+  if (meta.canonicalUrl) {
+    if (canonical) {
+      canonical.setAttribute("href", meta.canonicalUrl);
+    } else {
+      const el = document.createElement("link");
+      el.setAttribute("rel", "canonical");
+      el.setAttribute("href", meta.canonicalUrl);
+      document.head.appendChild(el);
+    }
+    upsertMeta('meta[property="og:url"]', "property", "og:url", meta.canonicalUrl);
+  } else {
+    // A private/unknown page must not declare any canonical — least of all
+    // the homepage's, which is what the static shell used to claim.
+    canonical?.remove();
+    ogUrl?.remove();
   }
-  canonical.setAttribute("href", url);
 }
