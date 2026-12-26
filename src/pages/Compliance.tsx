@@ -209,11 +209,11 @@ const Compliance = () => {
                         <ul className="space-y-3">
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            <span>Bank of Zambia authorisation in progress — approval pending</span>
+                            <span>No Bank of Zambia licence or authorisation held today — guidance awaited after sharing a service breakdown</span>
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            <span>Building operations to comply with the National Payment Systems Act of Zambia — authorisation pending, no licence claimed</span>
+                            <span>Building operations with the National Payment Systems Act of Zambia in mind — no licence or authorisation claimed, not in an approval process</span>
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
@@ -225,7 +225,7 @@ const Compliance = () => {
                           </li>
                           <li className="flex items-start">
                             <Check className="h-5 w-5 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            <span>Transaction records kept for regulatory reporting as authorisation progresses</span>
+                            <span>Transaction records kept so regulatory reporting can be met if and when it applies</span>
                           </li>
                         </ul>
                       </div>
@@ -333,28 +333,28 @@ const Compliance = () => {
                       <h2 className="text-xl font-semibold mb-6">Regulatory Status</h2>
 
                       <p className="mb-6">
-                        BMaGlass Pay's authorisation by the Bank of Zambia is currently pending. We are in the approval process to operate as a payment service provider under the National Payment Systems Act, and we are building our operations to comply with the regulations and directives the Bank of Zambia issues for payment service providers.
+                        BMaGlass Pay holds no Bank of Zambia licence or authorisation today. We have shared a service-by-service breakdown with the Bank of Zambia and are awaiting its guidance; we are not in an authorisation approval process to operate as a payment service provider under the National Payment Systems Act. We build our operations with Zambian financial regulations in mind.
                       </p>
 
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="bg-secondary/10 rounded-lg p-6">
-                          <h3 className="font-medium mb-3">Authorisation Process</h3>
+                          <h3 className="font-medium mb-3">Where We Stand</h3>
                           <p className="text-foreground/70">
-                            We are working through the Bank of Zambia's authorisation process, building our capital, governance structures, and operational capabilities to meet its requirements for payment service providers.
+                            We are awaiting the Bank of Zambia's guidance after sharing our service breakdown, while building our capital, governance structures, and operational capabilities. No authorisation has been granted and no approval process is under way.
                           </p>
                         </div>
 
                         <div className="bg-secondary/10 rounded-lg p-6">
                           <h3 className="font-medium mb-3">Reporting Readiness</h3>
                           <p className="text-foreground/70">
-                            We keep full transaction records and operate AML monitoring so that we can meet regulatory reporting requirements — including reporting on transaction volumes and suspicious activities — as our authorisation progresses.
+                            We keep full transaction records and operate AML monitoring so that we can meet regulatory reporting requirements — including reporting on transaction volumes and suspicious activities — if and when reporting obligations apply to us.
                           </p>
                         </div>
 
                         <div className="bg-secondary/10 rounded-lg p-6">
                           <h3 className="font-medium mb-3">Consumer Protection</h3>
                           <p className="text-foreground/70">
-                            We build our services around the Bank of Zambia's consumer protection guidelines, ensuring transparent and fair services for all users.
+                            We aim to follow consumer-protection good practice, ensuring transparent and fair services for all users.
                           </p>
                         </div>
                       </div>
@@ -445,7 +445,7 @@ const Compliance = () => {
               </div>
               
               <p className="text-center text-lg mb-8">
-                BMaGlass Pay is committed to maintaining the highest standards of compliance and security in all our operations. While our Bank of Zambia authorisation is in progress, we adhere to all relevant financial regulations and industry best practices.
+                BMaGlass Pay is committed to maintaining the highest standards of compliance and security in all our operations. We hold no Bank of Zambia licence or authorisation today and are awaiting the Bank's guidance; we work to relevant financial regulations and industry best practices.
               </p>
             </div>
             

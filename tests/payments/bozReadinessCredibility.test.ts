@@ -19,7 +19,7 @@ describe("BoZ readiness + founder credibility (2026-12-16)", () => {
 
   it("makes no Bank of Zambia licence claim", () => {
     expect(about).toContain("holds no Bank of Zambia licence or authorisation today");
-    expect(about).toContain("regulatory sandbox");
+    expect(about).toContain("future sandbox");
     expect(about).toContain("virtual-asset service provider");
     expect(about).not.toMatch(/licensed by the Bank of Zambia/i);
     expect(about).not.toMatch(/authorised by the Bank of Zambia/i);

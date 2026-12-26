@@ -32,8 +32,10 @@ describe("public compliance page", () => {
 
   it("the public page states the BoZ position plainly", () => {
     const page = read("src/pages/PublicCompliance.tsx");
-    expect(page).toContain("authorisation by the Bank of Zambia is");
-    expect(page).toContain("currently pending");
+    expect(page).toContain("holds no Bank of Zambia licence or");
+    expect(page).toContain("awaiting its");
+    expect(page).toContain("not in an authorisation approval process");
+    expect(page).not.toContain("currently pending");
     expect(page).toContain("not bank deposits");
     expect(page).not.toMatch(/holds a Bank of Zambia licence(?! or)/);
   });
@@ -67,7 +69,7 @@ describe("FAQ / Help / Support honesty", () => {
   });
 
   it("money-safety answer carries the uninsured/no-licence truth", () => {
-    expect(faq).toContain("holds no Bank of Zambia licence today");
+    expect(faq).toContain("holds no Bank of Zambia licence or authorisation today");
     expect(faq).toContain("not insured");
   });
 });

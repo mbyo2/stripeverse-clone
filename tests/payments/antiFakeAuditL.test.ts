@@ -88,7 +88,9 @@ describe("fake success surfaces removed", () => {
     const page = read("../../src/pages/Compliance.tsx");
     expect(page).not.toContain("Compliance Score");
     expect(page).not.toContain("handleDocumentAccept");
-    expect(page).toContain("authorisation pending, no licence claimed");
+    expect(page).toContain("no licence or authorisation claimed, not in an approval process");
+    expect(page).not.toContain("authorisation pending");
+    expect(page).not.toContain("approval pending");
   });
 });
 
@@ -103,8 +105,10 @@ describe("invented claims removed, legal copy truthful", () => {
 
   it("terms: regulatory status, not-live list, USDT issuer/freeze, P2P risk", () => {
     const page = read("../../src/pages/TermsOfService.tsx");
-    expect(page).toContain("authorisation by the Bank of Zambia is currently pending");
-    expect(page).toContain("do not claim to hold a Bank of Zambia licence");
+    expect(page).toContain("holds no Bank of Zambia licence or authorisation today");
+    expect(page).toContain("awaiting its guidance");
+    expect(page).toContain("not in an authorisation approval process");
+    expect(page).not.toContain("currently pending");
     expect(page).toContain("USDT is issued by Tether");
     expect(page).toContain("can freeze USDT");
     expect(page).toContain("Not live yet");

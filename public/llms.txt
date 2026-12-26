@@ -50,4 +50,4 @@
 - Headquarters: Lusaka, Zambia
 - Service area: Worldwide
 - Main product: Bitcoin wallet (custodial and self-custody)
-- Regulatory status: Bank of Zambia authorisation is pending; BMaGlass Pay does not hold a Bank of Zambia licence or any other financial-services licence today. Balances are not bank deposits and are not insured.
+- Regulatory status: BMaGlass Pay holds no Bank of Zambia licence or authorisation; a service breakdown has been shared with the Bank and its guidance is awaited, with no approval process under way; BMaGlass Pay does not hold a Bank of Zambia licence or any other financial-services licence today. Balances are not bank deposits and are not insured.

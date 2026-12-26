@@ -9,7 +9,7 @@ import Footer from "@/components/Footer";
 // testing, disclosure to MTN/Airtel/Zamtel and compliance with Bank
 // of Zambia regulations — none of which matched the live product
 // (card payments and virtual cards are not live, direct mobile-money
-// connections are not live, and BoZ authorisation is pending). This
+// connections are not live, and no BoZ licence/authorisation held, guidance awaited). This
 // rewrite describes only what the platform actually collects and
 // does today, mirroring the Terms of Service (2026-12-15).
 const PrivacyPolicy = () => {
@@ -24,7 +24,7 @@ const PrivacyPolicy = () => {
 
           <section className="mb-8">
             <h2 className="text-xl font-semibold mb-4">1. Introduction</h2>
-            <p className="text-muted-foreground">BMaGlass Pay ("we", "our", or "us") is a Bitcoin wallet and payments platform. This Privacy Policy explains what information we collect, why, and who we share it with. Our regulatory status is stated on the <Link to="/compliance" className="text-primary hover:underline">Compliance page</Link>: Bank of Zambia authorisation is pending and we hold no financial-services licence today.</p>
+            <p className="text-muted-foreground">BMaGlass Pay ("we", "our", or "us") is a Bitcoin wallet and payments platform. This Privacy Policy explains what information we collect, why, and who we share it with. Our regulatory status is stated on the <Link to="/compliance" className="text-primary hover:underline">Compliance page</Link>: we hold no Bank of Zambia licence or authorisation and no other financial-services licence today; we have shared a service breakdown with the Bank and await its guidance.</p>
           </section>
 
           <section className="mb-8">
@@ -48,7 +48,7 @@ const PrivacyPolicy = () => {
               <li>Operating your wallet and processing the transactions you ask for</li>
               <li>Identity verification where a feature requires it, and anti-money-laundering checks</li>
               <li>Detecting and preventing fraud and abuse</li>
-              <li>Meeting legal and regulatory obligations that apply to us, including preparing for Bank of Zambia authorisation</li>
+              <li>Meeting legal and regulatory obligations that apply to us, including engagement with the Bank of Zambia, whose guidance we await</li>
               <li>Answering support requests</li>
               <li>Improving the service</li>
             </ul>

@@ -87,7 +87,7 @@ const About = () => {
         <section className="mb-12">
           <h2 className="text-2xl font-semibold mb-4">Regulatory Compliance</h2>
           <p className="text-muted-foreground mb-6">
-            BMaGlass Pay is in the process of obtaining authorisation from the Bank of Zambia and builds its operations to comply with Zambian financial regulations.
+            BMaGlass Pay holds no Bank of Zambia licence or authorisation today. We have shared a service-by-service breakdown with the Bank of Zambia and are awaiting its guidance; we are not in an authorisation approval process. We build our operations with Zambian financial regulations in mind.
           </p>
           <div className="flex flex-wrap gap-3">
             {[
@@ -146,7 +146,7 @@ const About = () => {
         <section className="mb-12">
           <h2 className="text-2xl font-semibold mb-4">Bank of Zambia readiness — where we honestly stand</h2>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            BMaGlass Pay holds no Bank of Zambia licence or authorisation today, and we do not claim otherwise. We are preparing for the Bank's regulatory sandbox and the virtual-asset service provider route under its directives, alongside payment-system authorisation under the National Payment Systems Act. Until the required approvals, partners and operational float are real, features that depend on them stay honestly disabled rather than simulated:
+            BMaGlass Pay holds no Bank of Zambia licence or authorisation today, and we do not claim otherwise. We have shared a service-by-service breakdown with the Bank of Zambia and are awaiting its guidance; we are not in an authorisation approval process, and any future sandbox, virtual-asset service provider or payment-system authorisation route will depend on that guidance and the applicable law. Until the required approvals, partners and operational float are real, features that depend on them stay honestly disabled rather than simulated:
           </p>
           <ul className="list-disc pl-6 space-y-2 text-muted-foreground leading-relaxed">
             <li>Custodial USD/USDT balances are built but disabled until custody arrangements, pool float and regulatory clearance are in place — no deposit address is shown while disabled.</li>

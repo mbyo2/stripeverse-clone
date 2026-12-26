@@ -30,14 +30,14 @@ const PublicCompliance = () => {
           <section className="mb-8">
             <h2 className="text-xl font-semibold mb-4">Regulatory status — read this first</h2>
             <p className="text-muted-foreground mb-4">
-              BMaGlass Pay's authorisation by the Bank of Zambia is
-              currently pending. We are in the approval process to
-              operate as a payment service provider under the National
-              Payment Systems Act, and we build our operations to comply
-              with the regulations and directives the Bank of Zambia
-              issues for payment service providers. We do not claim to
-              hold a Bank of Zambia licence or any other
-              financial-services licence today.
+              BMaGlass Pay holds no Bank of Zambia licence or
+              authorisation today. We have shared a service-by-service
+              breakdown with the Bank of Zambia and are awaiting its
+              guidance; we are not in an authorisation approval process
+              to operate as a payment service provider under the National
+              Payment Systems Act. We do not claim to hold any other
+              financial-services licence today either, and we build our
+              operations with Zambian financial regulations in mind.
             </p>
             <p className="text-muted-foreground">
               Balances held with BMaGlass Pay are not bank deposits and

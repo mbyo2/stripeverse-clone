@@ -78,7 +78,7 @@ const KycPage = () => {
                 </div>
                 
                 <div className="text-xs text-muted-foreground mt-4 pt-4 border-t">
-                  <p>Verification is conducted in compliance with Bank of Zambia regulations.</p>
+                  <p>Verification supports our AML/KYC procedures. BMaGlass Pay holds no Bank of Zambia licence or authorisation today.</p>
                 </div>
               </CardContent>
             </Card>

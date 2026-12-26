@@ -154,11 +154,10 @@ export const SecurityBand = () => {
               authentication, and transactions are monitored for fraud.
             </p>
             <p className="text-[15px] leading-[1.6] text-white/70 mb-9">
-              BMaGlass Pay's authorisation by the Bank of Zambia is currently pending. We are
-              in the approval process to operate as a payment service provider under the
-              National Payment Systems Act, and we are building our operations to comply with
-              the regulations and directives the Bank of Zambia issues for payment service
-              providers.
+              BMaGlass Pay holds no Bank of Zambia licence or authorisation today. We have
+              shared a service-by-service breakdown of our platform with the Bank of Zambia
+              and are awaiting its guidance; we are not in an authorisation approval process.
+              We build our operations with Zambian financial regulations in mind.
             </p>
             <Link
               to="/compliance"

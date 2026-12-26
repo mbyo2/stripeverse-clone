@@ -53,7 +53,7 @@ export const PUBLIC_PAGE_META: Record<string, PageMeta> = {
   "/compliance": {
     title: "Compliance — BMaGlass Pay",
     description:
-      "BMaGlass Pay's regulatory status stated plainly: Bank of Zambia authorisation is pending, no licence is held today, balances are not insured deposits, and features that depend on approvals stay honestly disabled until they are real.",
+      "BMaGlass Pay's regulatory status stated plainly: no Bank of Zambia licence or authorisation is held today, guidance from the Bank is awaited after we shared a service breakdown, balances are not insured deposits, and features that depend on approvals stay honestly disabled until they are real.",
   },
   "/developers": {
     title: "Developers — BMaGlass Pay API, SDKs & Connectors",
