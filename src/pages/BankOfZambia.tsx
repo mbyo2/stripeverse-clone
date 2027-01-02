@@ -82,6 +82,67 @@ const bitcoinRoutes = [
   },
 ];
 
+// How Zambia/BoZ could acquire Bitcoin, modelled on the US approach
+// (CEO directive 2027-01-02). Accuracy guardrails: the US Strategic
+// Bitcoin Reserve is a US Government / Treasury reserve created by
+// Executive Order 14233 (6 March 2025), capitalised with finally
+// forfeited Bitcoin; additional acquisition must be budget-neutral.
+// The Federal Reserve does NOT buy or hold Bitcoin as central-bank
+// reserves — Chair Powell stated on 18 December 2024 that the Federal
+// Reserve Act does not allow it and the Fed was not seeking a law
+// change. Never claim the Federal Reserve is the buyer. Pinned in tests.
+const usModelFacts = [
+  {
+    title: "A government reserve, held by the Treasury — not the central bank",
+    body: "On 6 March 2025, Executive Order 14233 established the United States Strategic Bitcoin Reserve. The order directs the Secretary of the Treasury to administer and maintain control of its custodial accounts. The Federal Reserve does not buy or hold Bitcoin as central-bank reserves: on 18 December 2024, Chair Jerome Powell said, \u201CWe're not allowed to own Bitcoin. The Federal Reserve Act says what we can own, and we're not looking for a law change.\u201D The accurate lesson for Zambia is institutional: in the US model, the reserve sits with the government Treasury under executive authority, while the central bank's balance sheet is not the buyer.",
+  },
+  {
+    title: "Capitalised with seized and forfeited Bitcoin — not market purchases",
+    body: "The Reserve was capitalised with Bitcoin held by the US Department of the Treasury that was finally forfeited in criminal or civil asset-forfeiture proceedings, or received in satisfaction of a civil money penalty. Bitcoin deposited into the Reserve \u201Cshall not be sold\u201D and is maintained as a reserve asset of the United States. In other words, the United States first stopped selling the Bitcoin it already held through law enforcement, and kept it instead.",
+  },
+  {
+    title: "Any further acquisition must be budget-neutral",
+    body: "Executive Order 14233 directs the Treasury and Commerce Secretaries to develop strategies for acquiring additional Bitcoin only where those strategies are budget-neutral and do not impose incremental costs on United States taxpayers. No open-market purchase programme funded by taxpayers was authorised by the order, and no federal purchase for the Reserve has been reported; nor has an audited public total of the Reserve been published — figures in circulation are third-party on-chain estimates, not a Treasury statement. Proposals in Congress to buy Bitcoin at scale would require legislation and have not become law.",
+  },
+  {
+    title: "What Zambia can — and cannot — copy",
+    body: "Zambia cannot copy a forfeiture stockpile it does not have, and should not copy any claim that a central bank simply buys Bitcoin. What Zambia can copy is the discipline: a clear legal mandate first, budget-neutral acquisition routes before any spending of public money, custody controlled by the state itself, a no-sale / long-horizon rule set in advance, and public audit and attestation — which the US model still owes its own public, and where Zambia could set the higher standard from day one.",
+  },
+];
+
+const zambiaAcquisitionSteps = [
+  {
+    icon: Scale,
+    title: "Step 1 — Legal mandate first, before a single satoshi",
+    body: "The Bank of Zambia Act, 2022 (sections 53–55) governs the maintenance of official international reserves and authorised transactions. The first step we propose is a formal legal opinion — and, if needed, legislative amendment — on whether Bitcoin can sit inside official reserves, in a separate strategic reserve held for the Republic, or not at all; plus accounting treatment, valuation, risk limits, disclosure and who may authorise acquisition or disposal. No mandate, no acquisition.",
+  },
+  {
+    icon: Route,
+    title: "Step 2 — Budget-neutral routes first, as in the US model",
+    body: "Before any public money is spent: (a) retain, rather than auction, Bitcoin finally forfeited to the State in criminal or civil proceedings, transferred into the reserve under court and Treasury authority — the exact route that capitalised the US Reserve; (b) where genuinely surplus or stranded energy exists — for example wet-season hydro power that would otherwise be spilled, as assessed with ZESCO and the Energy Regulation Board — mine Bitcoin with that surplus under state ownership, so the reserve grows from energy Zambia cannot otherwise sell; and (c) budget-neutral swaps or reallocation within existing reserve assets only where the law and the Bank's risk framework expressly allow it. Each route is capped, reported and reversible.",
+  },
+  {
+    icon: Building2,
+    title: "Step 3 — Only then, phased and capped purchases through regulated channels",
+    body: "If, and only if, the mandate allows purchases, we propose small, phased, capped acquisition through licensed exchanges and regulated over-the-counter desks with full AML/KYC, source-of-funds checks, best-execution records and settlement directly into custody the Bank of Zambia controls — never anonymous, offshore grey-market or unlicensed channels. Providers serving Zambia would need to be licensed under Zambia's virtual-asset framework as in force. Purchases would follow a published schedule and limits, so the State never chases the price and never moves the market against itself.",
+  },
+  {
+    icon: KeyRound,
+    title: "Step 4 — Multi-signature cold custody that the Bank of Zambia controls",
+    body: "Reserve Bitcoin would sit in cold storage under multi-signature control held by the Bank of Zambia (or a qualified custodian the Bank appoints under law), with segregated wallets, documented key ceremonies, geographically separated key holders, succession arrangements and rehearsed recovery. BMaGlass Pay does not propose to custody Zambia's reserves and would hold no reserve keys.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Step 5 — Audit, attestation and public reporting from day one",
+    body: "Independent audit of holdings and controls, regular cryptographic attestation that the reserve addresses hold what the reports claim, and publication in the Bank's regular reporting — quantity held, acquisition route, cost basis in aggregate, and valuation policy. Zambia can be more transparent than the US model has so far been, and that transparency is itself a source of credibility with markets and citizens.",
+  },
+  {
+    icon: AlertTriangle,
+    title: "Step 6 — Volatility and risk limits, stated plainly",
+    body: "Bitcoin is volatile and can fall sharply; it is not a deposit, is not insured, and is not legal tender in Zambia. Any Zambian reserve allocation we propose would be a small, capped share of reserves under the Bank's risk framework, separately reported, with pre-agreed rules for rebalancing or exit — a long-horizon strategic holding, never money Zambia needs for imports, debt service or monetary operations. The kwacha's stability comes first, always.",
+  },
+];
+
 const connections = [
   {
     icon: Globe2,
@@ -278,6 +339,78 @@ const BankOfZambia = () => {
             </div>
           </section>
 
+          {/* How Zambia/BoZ could acquire Bitcoin — the US model, accurately */}
+          <section className="mb-14">
+            <h2 className="text-2xl sm:text-3xl font-semibold mb-4">
+              How Zambia could acquire Bitcoin — modelled accurately on the
+              United States approach
+            </h2>
+            <p className="text-muted-foreground leading-relaxed mb-6">
+              The United States now holds Bitcoin as a strategic reserve
+              asset. It is often described loosely, so we state it exactly
+              as it is — because the accurate version is also the useful
+              model for Zambia, and because a proposal to a central bank
+              must never rest on a claim that is not true.
+            </p>
+            <div className="space-y-4 mb-8">
+              {usModelFacts.map((fact) => (
+                <Card key={fact.title}>
+                  <CardContent className="p-6">
+                    <h3 className="font-semibold mb-1">{fact.title}</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      {fact.body}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <h3 className="text-xl sm:text-2xl font-semibold mb-4">
+              The Zambian adaptation we propose
+            </h3>
+            <div className="space-y-4">
+              {zambiaAcquisitionSteps.map((step) => (
+                <Card key={step.title}>
+                  <CardContent className="p-6 flex gap-4">
+                    <div className="p-2 rounded-lg bg-primary/10 h-fit shrink-0">
+                      <step.icon className="h-6 w-6 text-primary" aria-hidden />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold mb-1">{step.title}</h4>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        {step.body}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <Card className="mt-6 border-[#FFC439]/70">
+              <CardContent className="p-6">
+                <h3 className="font-semibold mb-1">
+                  BMaGlass Pay&apos;s proposed role — technology, education
+                  and connections, not custody of reserves
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  We offer what a Zambian Bitcoin company can honestly offer:
+                  wallet and payments technology, public and institutional
+                  Bitcoin education, and connections into the regulated
+                  Bitcoin ecosystem — licensed exchanges, OTC desks,
+                  custodians, auditors and miners — for the Bank to evaluate
+                  under its own procurement and licensing rules. We do not
+                  propose to custody Zambia&apos;s reserves, hold reserve
+                  keys, or act as the State&apos;s broker. That authority
+                  belongs to the Bank of Zambia and the Government of
+                  Zambia, under law. Sources for the US facts above:
+                  Executive Order 14233, &ldquo;Establishment of the
+                  Strategic Bitcoin Reserve and United States Digital Asset
+                  Stockpile&rdquo; (6 March 2025), and Federal Reserve Chair
+                  Jerome Powell&apos;s press-conference remarks of 18
+                  December 2024.
+                </p>
+              </CardContent>
+            </Card>
+          </section>
+
           {/* Connections */}
           <section className="mb-14">
             <h2 className="text-2xl sm:text-3xl font-semibold mb-4">
@@ -398,7 +531,8 @@ const BankOfZambia = () => {
                 </li>
                 <li>
                   The Bank&apos;s view on whether, and how, Zambia should
-                  access Bitcoin assets through regulated routes — so
+                  acquire Bitcoin — mandate first, budget-neutral routes
+                  first, custody the Bank controls, as set out above — so
                   Zambian technology is ready either way.
                 </li>
               </ul>
