@@ -45,6 +45,7 @@ const Footer = () => {
       title: 'Company',
       links: [
         { to: '/about', label: 'About Us' },
+        { to: '/bank-of-zambia', label: 'Proposal for the Bank of Zambia' },
         { to: '/transparency', label: 'Backing & Transparency' },
         { to: '/blog', label: 'Blog' },
         { to: '/contact', label: 'Contact' },

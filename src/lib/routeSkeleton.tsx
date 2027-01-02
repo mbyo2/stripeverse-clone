@@ -163,6 +163,7 @@ const EXACT: Record<string, ReactNode> = {
   "/fraud-rules": <ListPageSkeleton />,
   "/api-rate-limits": <ListPageSkeleton />,
   "/about": <ContentPageSkeleton />,
+  "/bank-of-zambia": <ContentPageSkeleton />,
   "/transparency": <StatGridPageSkeleton />,
   "/contact": <ContentPageSkeleton />,
   "/blog": <ContentPageSkeleton />,

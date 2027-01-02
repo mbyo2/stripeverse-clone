@@ -155,6 +155,13 @@ const About = () => {
             <li>Features are labelled Zambia only or Global so users can see exactly where each service works.</li>
             <li>KYC is just-in-time — asked only when a feature requires it — with live-camera face capture and human review.</li>
           </ul>
+          <p className="text-muted-foreground leading-relaxed mt-4">
+            We have also published{' '}
+            <Link to="/bank-of-zambia" className="text-primary hover:underline">
+              a proposal for the Bank of Zambia
+            </Link>{' '}
+            — regulated routes for Zambia to access Bitcoin assets, and a ZMW digital coin issued and backed under the Bank's authority with BMaGlass Pay providing the technology. It is a proposal only: no partnership, endorsement or licence, and the proposed coin does not exist.
+          </p>
         </section>
 
         {/* Key facts — plain, quotable entity statements */}

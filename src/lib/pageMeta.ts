@@ -35,6 +35,11 @@ export const PUBLIC_PAGE_META: Record<string, PageMeta> = {
     description:
       "BMaGlass Pay is a global Bitcoin wallet and payments platform founded by Mabvuto Banda in Lusaka, Zambia. Learn what BMaGlass Pay is, who it is for, and how its Bitcoin wallet, P2P marketplace and payment tools work.",
   },
+  "/bank-of-zambia": {
+    title: "A Proposal for the Bank of Zambia — Bitcoin Infrastructure & a Digital Kwacha | BMaGlass Pay",
+    description:
+      "BMaGlass Pay proposes to the Bank of Zambia: regulated routes for Zambia to access and hold Bitcoin assets, Zambian-built Bitcoin wallet infrastructure, and a ZMW digital coin issued and backed under Bank of Zambia authority. A proposal only — no licence, partnership or endorsement, and the proposed coin does not exist.",
+  },
   "/pricing": {
     title: "Pricing — BMaGlass Pay",
     description:
